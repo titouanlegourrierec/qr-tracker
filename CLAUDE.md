@@ -75,6 +75,10 @@ indexes them; `docs/PLAN.md` is the historical pre-implementation plan).
 - E2E runs 3 Playwright projects (desktop Chrome, mobile Safari, mobile Chrome) against one
   local worker, so `playwright.config.ts` starts it with `--var RATE_LIMIT_MULTIPLIER:10`
   (all browsers share one IP). Production keeps `RATE_LIMIT_MULTIPLIER` at 1.
+- `main` has a ruleset ("main: checks must pass"): `check` + `e2e` required, branches up to
+  date, no force push or deletion, no bypass. Everything lands through a PR, releases too.
+  Dependabot minor/patch/security PRs auto-merge (`.github/workflows/dependabot.yml`); that
+  merge uses GITHUB_TOKEN, so no push event starts Deploy: Monitor's deploy-catch-up does.
 - `pnpm check` includes `scripts/check-licenses.mjs`: a new dependency under an unlisted
   license fails it. Never add AGPL/GPL; extend the allowlist only with a stated reason.
 - If an E2E run is interrupted, orphaned servers can block ports 8787/4173. Clean with:

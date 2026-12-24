@@ -1,13 +1,21 @@
 name: Dependabot triage
 
-# Flags Dependabot PRs that bump a major version: those may contain breaking changes
-# (msw 3 renamed an option and broke CI on main). No code from the pull request is checked
-# out or run.
+# Sorts Dependabot PRs by risk. No code from the pull request is checked out or run.
+#
+# - Minor and patch updates (grouped version updates and security fixes) get auto-merge:
+#   GitHub merges them once the checks required on main (`check`, `e2e`) pass, and never
+#   while one is red (ruleset "main: checks must pass", docs/DEPLOYMENT.md §9).
+# - Major updates may contain breaking changes (msw 3 renamed an option and broke CI on main):
+#   they are labelled "major update", explained in a comment and left to a human.
+#
+# A merge made through this workflow's token does not start the Deploy workflow (GitHub does
+# not trigger workflows from GITHUB_TOKEN events): the Monitor workflow notices that main is
+# ahead of the last deploy and starts it.
 #
 # Runs on pull_request, not pull_request_target: GitHub blocks pull_request_target on public
 # repositories by default (every run was a startup failure from December 2026). For a PR
-# opened by Dependabot, the job-level `permissions` below still give the token write access to
-# labels and comments; for anyone else's PR the job is skipped.
+# opened by Dependabot, the job-level `permissions` below still give the token write access;
+# for anyone else's PR the job is skipped.
 
 on:
   pull_request:
@@ -16,16 +24,28 @@ on:
 permissions: {}
 
 jobs:
-  flag-major-updates:
+  triage:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pull-requests: write
       issues: write
     steps:
       - name: Read the update metadata
         id: meta
         uses: dependabot/fetch-metadata@v3.1.0
+      # update-type is the largest bump in the PR. Anything else than an explicit minor or
+      # patch (major, or unknown) is left to a human.
+      - name: Auto-merge minor and patch updates once the checks pass
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        # A merge commit, like every other PR (releases are tagged on merge commits).
+        run: gh pr merge "$PR_URL" --auto --merge
       - name: Label and explain major updates
         if: steps.meta.outputs.update-type == 'version-update:semver-major'
         env:
@@ -39,9 +59,10 @@ jobs:
           if [ "$EVENT_ACTION" != "opened" ]; then exit 0; fi
           gh pr comment "$PR_URL" --body-file - <<BODY
           ⚠️ **Major version update** of \`$DEPENDENCIES\`: it may contain breaking changes.
+          It is not merged automatically.
 
           - **Do not merge while a check is red.** A red check on a major update usually means
-            the code has to be adapted first; merging it breaks CI and blocks deploys on main.
+            the code has to be adapted first.
           - Read the release notes or migration guide linked in the description above.
           - When CI is green, the update is compatible with our tests and safe to merge.
           BODY

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Minor, patch and security Dependabot updates merge themselves once `check` and `e2e` are
+  green (a ruleset on `main` requires them); major updates still wait for a human. Version
+  updates are proposed 7 days after their release, and the hourly _Monitor_ starts _Deploy_
+  when `main` is ahead of production.
+
 ### Changed
 
 - Dependencies: wrangler 4.173, `@cloudflare/vitest-plugin` 1.11, Vite 8.4, Playwright 1.66,

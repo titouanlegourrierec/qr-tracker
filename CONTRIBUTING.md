@@ -27,13 +27,19 @@ the API contract lives in `packages/shared` (Zod schemas), so a change starts th
 
 ## Dependency updates
 
-Dependabot opens one weekly PR with all minor and patch updates, and one PR per major
-update, labelled **major update** with a warning comment, since it can break things:
+Dependabot opens one weekly PR with all minor and patch updates (at least 7 days after
+their release), one PR for security fixes, and one PR per major update:
 
-- Merge only when every check is green. A red check means the code must be adapted first
-  (e.g. msw 3 renamed `onUnhandledRequest` to `onUnhandledFrame`).
-- Merge Dependabot PRs one at a time and let Dependabot rebase the next one: merging two PRs
-  that both touched `pnpm-lock.yaml` once left the lockfile inconsistent.
+- Minor, patch and security updates merge themselves: the _Dependabot triage_ workflow
+  turns on auto-merge, and GitHub merges once `check` and `e2e` pass. A red check keeps the
+  PR open for a human. Production follows within a few hours (docs/DEPLOYMENT.md §9).
+- Major updates are labelled **major update** with a warning comment and are never merged
+  automatically, since they can break things. Merge only when every check is green; a red
+  check means the code must be adapted first (e.g. msw 3 renamed `onUnhandledRequest` to
+  `onUnhandledFrame`).
+- `main` requires branches to be up to date before merging, so two PRs that both touch
+  `pnpm-lock.yaml` cannot land one after the other untested (that once left the lockfile
+  inconsistent): update or rebase the second one first.
 - TypeScript (6.0.x), Vitest (4.1.x) and ua-parser-js (1.x) are pinned on purpose
   ([docs/development.md](docs/development.md#tech-stack)); Dependabot holds back the updates
   that would break them.
