@@ -26,7 +26,14 @@ function mockSummaries(bySlug: Record<string, LinkSummary> = {}) {
       return HttpResponse.json({
         summaries: body.links.map(
           ({ slug }): LinkSummary =>
-            bySlug[slug] ?? { ok: true, slug, status: "active", scans: 0, lastScanAt: null },
+            bySlug[slug] ?? {
+              ok: true,
+              slug,
+              status: "active",
+              targetUrl: "https://example.org/",
+              scans: 0,
+              lastScanAt: null,
+            },
         ),
       });
     }),
@@ -73,10 +80,18 @@ describe("CodesPage", () => {
         ok: true,
         slug: "aaaaaaa",
         status: "active",
+        targetUrl: "https://example.org/",
         scans: 128,
         lastScanAt: "2026-10-01T09:00:00.000Z",
       },
-      bbbbbbb: { ok: true, slug: "bbbbbbb", status: "disabled", scans: 0, lastScanAt: null },
+      bbbbbbb: {
+        ok: true,
+        slug: "bbbbbbb",
+        status: "disabled",
+        targetUrl: "https://example.org/",
+        scans: 0,
+        lastScanAt: null,
+      },
       ccccccc: { ok: false, slug: "ccccccc", error: "NOT_FOUND" },
       ddddddd: { ok: false, slug: "ddddddd", error: "UNAUTHORIZED" },
     });
@@ -107,7 +122,14 @@ describe("CodesPage", () => {
   it("offers to retry when the scan counts cannot be loaded", async () => {
     seed("aaaaaaa", "Poster B");
     mockSummaries({
-      aaaaaaa: { ok: true, slug: "aaaaaaa", status: "active", scans: 7, lastScanAt: null },
+      aaaaaaa: {
+        ok: true,
+        slug: "aaaaaaa",
+        status: "active",
+        targetUrl: "https://example.org/",
+        scans: 7,
+        lastScanAt: null,
+      },
     });
     // Handlers added later take precedence: the first request fails, the retry succeeds.
     server.use(http.post(`${API}/api/links/summaries`, () => HttpResponse.error(), { once: true }));
