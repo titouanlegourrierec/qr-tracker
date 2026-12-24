@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
 ### Added
 
 - **Download a QR code again** at any time: PNG and SVG from its dashboard, PNG from each
@@ -49,9 +51,13 @@ All notable changes to this project are documented here. The format follows
   React Router 8.5.4, ESLint 10.16, typescript-eslint 8.75, Prettier 3.10, jsdom 31 (web
   tests) and other minor and patch updates; GitHub Actions `setup-node` 7.2 and
   `pnpm/action-setup` 6.1.1.
+- **Worker**: Hono 5.0.3 (major release: ESM only, about half the size). The API, the
+  redirects and the `/api/*` middleware behave as before.
 - Shared schemas use zod's `error` option instead of the deprecated `message` (same
   messages).
-- Dependabot groups security fixes into one pull request, like version updates.
+- Dependabot groups security fixes into one pull request, like version updates, and no
+  longer proposes `@testing-library/jest-dom` 8: it needs Vitest 5, and the tests stay on
+  Vitest 4.1 for Cloudflare's test plugin.
 - The _Dependabot triage_ workflow (labels major updates) runs on `pull_request`: GitHub now
   blocks `pull_request_target` on public repositories by default, so every run failed to
   start.
@@ -262,7 +268,8 @@ First public release.
 - CI (format, lint, typecheck, unit/integration tests with coverage, Playwright E2E)
   and a deploy pipeline (D1 migrations → worker → GitHub Pages → production smoke test).
 
-[Unreleased]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/titouanlegourrierec/qr-tracker/compare/v1.2.0...v1.3.0

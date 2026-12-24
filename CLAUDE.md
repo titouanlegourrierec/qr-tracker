@@ -41,7 +41,8 @@ indexes them; `docs/PLAN.md` is the historical pre-implementation plan).
   (TS 7 = Go rewrite, unsupported). Don't bump TS without checking typescript-eslint.
 - **Vitest stays on 4.1.x, pinned exactly** (4.1.12 now): `@cloudflare/vitest-plugin`
   requires `^4.1.0` and `@vitest/coverage-istanbul` pins its peer exactly, so both move
-  together (Dependabot groups them). Don't bump to Vitest 5.
+  together (Dependabot groups them). Don't bump to Vitest 5. `@testing-library/jest-dom` 8
+  needs Vitest 5, so it stays on 7.x (Dependabot ignores its majors) until the pin lifts.
 - Coverage in workerd only works with the **istanbul** provider (no native V8 coverage).
 - `ua-parser-js` must stay on **v1.x** (MIT); v2 is AGPL and prohibited.
 - Privacy invariants: never store or log raw IPs, full user-agent strings, or any

@@ -31,6 +31,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@vitest/*"
         update-types: ["version-update:semver-major"]
+      # jest-dom 8 supports Vitest 5 only: lift this together with the Vitest pin.
+      - dependency-name: "@testing-library/jest-dom"
+        update-types: ["version-update:semver-major"]
       # typescript-eslint supports TS < 6.1 only (TS 7 is the Go rewrite), so even the
       # 6.1 minor must wait for typescript-eslint.
       - dependency-name: "typescript"
