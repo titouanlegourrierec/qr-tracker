@@ -6,11 +6,18 @@ updates:
       interval: "weekly"
     # Minor and patch updates arrive together in one PR. Each major update gets its own PR,
     # labelled "major update" by .github/workflows/dependabot.yml: those can break things.
+    # Security fixes are grouped too: without a security group, each advisory opened its own
+    # PR (8 open at once in December 2026).
     groups:
       npm-minor-and-patch:
+        applies-to: version-updates
         update-types:
           - "minor"
           - "patch"
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # Vitest is pinned to 4.1.x: @cloudflare/vitest-plugin requires ^4.1
       # and @vitest/coverage-istanbul pins its peer exactly (see CLAUDE.md).
