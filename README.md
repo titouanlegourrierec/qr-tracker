@@ -21,7 +21,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-![The statistics of a QR code: 848 scans over six weeks and the scans per day (demo data)](docs/assets/stats.png)
+![An example dashboard: the QR code, where it leads and its link, 633 scans and 538 visitors over six weeks, and the scans per day (demo data)](docs/assets/stats.png)
 
 QR Tracker turns any web address into a QR code to print, and counts its scans
 anonymously. There are no accounts: each code gets its own secret key, which opens its
@@ -32,8 +32,9 @@ free tiers only.
 
 ## Features
 
-- **Create** a QR code for any public http(s) link, as a print-ready PNG or an SVG, behind
-  a Cloudflare Turnstile check. The secret key, shown once, is its only credential.
+- **Create** a QR code for any public http(s) link, behind a Cloudflare Turnstile check, and
+  download it (print-ready PNG, SVG) or print a ready-made poster, now or later. Its private
+  dashboard link, shown once, is its only credential.
 - **Statistics**: scans and visitors over time, by hour and day of week, on a world map, and
   by country, city, device, operating system, browser and language. Date ranges in your
   time zone, bots and link previews left out, CSV export.
@@ -41,8 +42,10 @@ free tiers only.
   delete it with all its data.
 - **Share read-only**: a second, revocable link opens the statistics but cannot change
   anything.
-- **My QR codes**: the codes made in your browser with their scans and last scan, and a JSON
-  export to move them elsewhere.
+- **My QR codes**: the codes made in your browser with their destination, scans and last
+  scan, a backup file to move them elsewhere, and a field to open a dashboard link.
+- **Try it first**: an [example dashboard](https://titouanlegourrierec.github.io/qr-tracker/#/demo)
+  with made-up data.
 - **Anonymous by design**: coarse location, device families, language and a visitor hash
   whose salt is destroyed every day; scans are deleted after 12 months.
 - **Abuse handling**: destinations checked against Google Safe Browsing, a public report
@@ -50,9 +53,9 @@ free tiers only.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/assets/create.png" alt="A new QR code with its short link, downloads and one-time secret key (demo data)"></td>
+    <td width="33%"><img src="docs/assets/create.png" alt="A new QR code with its destination, downloads, poster printing and the private dashboard link to keep (demo data)"></td>
     <td width="33%"><img src="docs/assets/map.png" alt="A world map of scan locations, countries shaded by number of scans (demo data)"></td>
-    <td width="33%"><img src="docs/assets/codes.png" alt="My QR codes: four codes with their scans, last scan and status (demo data)"></td>
+    <td width="33%"><img src="docs/assets/codes.png" alt="My QR codes: one card per code with its QR code, destination, scans and last scan (demo data)"></td>
   </tr>
   <tr>
     <td align="center">Create</td>
