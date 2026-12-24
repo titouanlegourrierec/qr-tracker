@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 - Shared schemas use zod's `error` option instead of the deprecated `message` (same
   messages).
 - Dependabot groups security fixes into one pull request, like version updates.
+- The _Dependabot triage_ workflow (labels major updates) runs on `pull_request`: GitHub now
+  blocks `pull_request_target` on public repositories by default, so every run failed to
+  start.
 
 ### Security
 
