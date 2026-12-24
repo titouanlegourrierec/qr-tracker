@@ -12,6 +12,8 @@ export default defineConfig(
       "**/dist/",
       "**/coverage/",
       "**/.wrangler/",
+      // Claude Code session worktrees: full copies of this repo.
+      ".claude/",
       "apps/worker/worker-configuration.d.ts",
       "playwright-report/",
       "test-results/",
