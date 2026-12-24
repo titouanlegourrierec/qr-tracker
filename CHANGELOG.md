@@ -24,8 +24,9 @@ All notable changes to this project are documented here. The format follows
 - **Worker**: Hono 4.13.26 fixes several advisories, among them a router flaw that could skip
   wildcard middleware (the worker's `/api/*` CORS and body-size cap) for some paths.
 - Build and test tooling, not in the shipped code: Vite 8.4.2 (its dev server could run
-  remote code when exposed on the network), parse5 8.1.1, ws 8.23.1, cross-spawn 7.1.2 and
-  es-toolkit 1.54.0.
+  remote code when exposed on the network), parse5 8.1.1, ws 8.23.1, cross-spawn 7.1.2,
+  es-toolkit 1.54.0 and minimatch 11 everywhere (the last minimatch 10 copy came with an
+  outdated duplicate of typescript-eslint's utilities).
 
 ## [1.4.1] - 2026-11-09
 
