@@ -58,11 +58,12 @@ in-memory cache, `services/redirect.ts`); unknown slugs then get a 503 with `Ret
 **Stats**: `GET /api/links/:slug/stats` runs one atomic D1 batch of aggregates grouped by
 UTC hour and day (over `idx_scans_link_time`), then maps the buckets to the requested IANA
 timezone with `Intl`. Unique visitors are per UTC day by construction (the salt rotates at
-UTC midnight), hence the label "Visitors (unique per day)". The export reads `from`/`to` in
+UTC midnight), hence the note under the "Visitors" total. The export reads `from`/`to` in
 the same `tz`, so a CSV covers the dashboard's days; its rows keep UTC timestamps.
 `POST /api/links/summaries` serves "My QR codes": up to 50 `{slug, secretKey}` pairs in the
 body (never in a URL), each checked against its own hash, answered from one grouped query
-for one rate-limit hit.
+for one rate-limit hit. Each found code comes back with its status, current destination,
+scan count and last scan.
 
 **Read-only sharing**: the owner can create a second key (`POST /api/links/:slug/view-key`,
 returned once, stored as `links.view_hash`, revoked by `DELETE`). `authorizeLinkRead`
@@ -96,23 +97,23 @@ are `{ "error": { "code", "message" } }`, with `code` one of `VALIDATION_ERROR`,
 `RATE_LIMITED`, `PAYLOAD_TOO_LARGE` or `INTERNAL`. Keys travel only in
 `Authorization: Bearer <key>` (or in the summaries body), never in a URL.
 
-| Endpoint                                             | Auth             | Purpose                                          |
-| ---------------------------------------------------- | ---------------- | ------------------------------------------------ |
-| `GET /r/:slug`                                       | none             | 302 to the destination, scan recorded            |
-| `POST /api/links`                                    | Turnstile        | Create a link; returns slug, short URL, key      |
-| `POST /api/links/summaries`                          | keys in the body | "My QR codes": status, scans, last scan          |
-| `GET /api/links/:slug`                               | either key       | Link metadata and `access`                       |
-| `GET /api/links/:slug/stats?from&to&tz&includeBots`  | either key       | Aggregated statistics                            |
-| `GET /api/links/:slug/export?from&to&tz&includeBots` | either key       | CSV of anonymous scan rows (≤ 50,000)            |
-| `PATCH /api/links/:slug`                             | secret key       | Change destination and/or `active`/`disabled`    |
-| `DELETE /api/links/:slug`                            | secret key       | Delete the link and all its data                 |
-| `POST` / `DELETE /api/links/:slug/view-key`          | secret key       | Create or replace / revoke the read-only key     |
-| `POST /api/reports`                                  | Turnstile        | Report a link (reason, optional details)         |
-| `POST /api/admin/links/:slug/status`                 | `ADMIN_TOKEN`    | Kill switch: `{ status: "active" \| "blocked" }` |
-| `GET /api/admin/reports`                             | `ADMIN_TOKEN`    | Waiting reports, grouped by link                 |
-| `DELETE /api/admin/links/:slug/reports`              | `ADMIN_TOKEN`    | Dismiss a link's reports                         |
-| `GET /api/health`                                    | none             | Liveness                                         |
-| `GET /`, `GET /report`                               | none             | Redirect to the web app (its report page)        |
+| Endpoint                                             | Auth             | Purpose                                              |
+| ---------------------------------------------------- | ---------------- | ---------------------------------------------------- |
+| `GET /r/:slug`                                       | none             | 302 to the destination, scan recorded                |
+| `POST /api/links`                                    | Turnstile        | Create a link; returns slug, short URL, key          |
+| `POST /api/links/summaries`                          | keys in the body | "My QR codes": status, destination, scans, last scan |
+| `GET /api/links/:slug`                               | either key       | Link metadata and `access`                           |
+| `GET /api/links/:slug/stats?from&to&tz&includeBots`  | either key       | Aggregated statistics                                |
+| `GET /api/links/:slug/export?from&to&tz&includeBots` | either key       | CSV of anonymous scan rows (≤ 50,000)                |
+| `PATCH /api/links/:slug`                             | secret key       | Change destination and/or `active`/`disabled`        |
+| `DELETE /api/links/:slug`                            | secret key       | Delete the link and all its data                     |
+| `POST` / `DELETE /api/links/:slug/view-key`          | secret key       | Create or replace / revoke the read-only key         |
+| `POST /api/reports`                                  | Turnstile        | Report a link (reason, optional details)             |
+| `POST /api/admin/links/:slug/status`                 | `ADMIN_TOKEN`    | Kill switch: `{ status: "active" \| "blocked" }`     |
+| `GET /api/admin/reports`                             | `ADMIN_TOKEN`    | Waiting reports, grouped by link                     |
+| `DELETE /api/admin/links/:slug/reports`              | `ADMIN_TOKEN`    | Dismiss a link's reports                             |
+| `GET /api/health`                                    | none             | Liveness                                             |
+| `GET /`, `GET /report`                               | none             | Redirect to the web app (its report page)            |
 
 - **Stats**: totals (scans, unique visitors, first/last scan), scans per day and per hour
   (the hour series only for ranges up to 14 days), hour-of-day and day-of-week
@@ -164,8 +165,13 @@ spends a D1 write; a body without one is read up to the cap at most.
 A Vite + React SPA with **hash routing**: deep links work on GitHub Pages without redirect
 hacks, and the key lives in the URL fragment (`#/stats/:slug/:key`), which browsers never
 send to a server. Routes: `#/` (create), `#/codes` (My QR codes, kept in `localStorage`
-with JSON export/import), `#/stats` (paste a private link or enter slug and key),
-`#/stats/:slug/:key` (dashboard and management), `#/privacy`, `#/legal`, `#/report`.
+with JSON backup/restore, and a field to open a pasted dashboard link), `#/stats` (slug and
+key typed separately; no menu entry, linked from My QR codes), `#/stats/:slug/:key`
+(dashboard and management), `#/demo` (an example dashboard built in the browser from
+made-up data: no request, no key), `#/privacy`, `#/legal`, `#/report`. Each page sets the
+tab title (never with a key) and, after an in-app navigation, moves focus to `<main>`.
+Confirmations use an in-page `<dialog>` (`useConfirm`), not `window.confirm`; the poster
+is a print-only element (`@media print`) next to the app, printed with `window.print()`.
 
 Every API response is validated with the shared schemas. Chart.js and the world map (SVG
 drawn with d3-geo + topojson-client from world-atlas) are lazy-loaded on the stats route

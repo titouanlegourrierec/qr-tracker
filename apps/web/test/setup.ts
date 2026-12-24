@@ -18,6 +18,30 @@ if (dom !== undefined && typeof globalThis.localStorage === "undefined") {
   }
 }
 
+// jsdom 31 knows <dialog> but implements neither showModal() nor close(). This stand-in
+// only toggles `open` and fires "close", enough for components to open and dismiss their
+// dialogs in unit tests; focus trapping, Escape and the backdrop are covered by E2E.
+const dialogProto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+if (typeof dialogProto.showModal !== "function") {
+  dialogProto.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  dialogProto.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+}
+
+// jsdom does not lay pages out, so it has no scrollIntoView() either.
+if (!("scrollIntoView" in Element.prototype)) {
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    writable: true,
+    value: () => undefined,
+  });
+}
+
 beforeAll(() => {
   // msw 3 renamed onUnhandledRequest to onUnhandledFrame (it also covers WebSockets).
   server.listen({ onUnhandledFrame: "error" });
