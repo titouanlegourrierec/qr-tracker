@@ -158,7 +158,14 @@ describe("link summaries", () => {
   it("validates found and failed summaries", () => {
     const result = linkSummariesResponseSchema.safeParse({
       summaries: [
-        { ok: true, slug: "Ab3xY9z", status: "active", scans: 3, lastScanAt: null },
+        {
+          ok: true,
+          slug: "Ab3xY9z",
+          status: "active",
+          targetUrl: "https://example.org/",
+          scans: 3,
+          lastScanAt: null,
+        },
         { ok: false, slug: "Zz9yX8w", error: "NOT_FOUND" },
       ],
     });

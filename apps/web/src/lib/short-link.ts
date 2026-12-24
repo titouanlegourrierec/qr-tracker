@@ -1,5 +1,15 @@
 import { secretKeySchema, slugSchema } from "@qr-tracker/shared";
 
+import { API_URL } from "../config.js";
+
+/**
+ * The address inside the QR code. The worker builds the same one when the code is created
+ * (its own origin + /r/ + code), so a QR code downloaded again encodes what was printed.
+ */
+export function shortUrlFor(slug: string): string {
+  return `${API_URL}/r/${slug}`;
+}
+
 /**
  * Extracts a link code from what a person pastes: a full short link
  * ("https://…/r/Ab3xY9z", with or without a trailing slash or query) or the bare

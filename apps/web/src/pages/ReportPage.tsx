@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useTurnstile } from "../hooks/useTurnstile.js";
 import { en } from "../i18n/en.js";
 import { api, ApiRequestError } from "../lib/api.js";
@@ -162,6 +163,7 @@ function ReportSent({ onAnother }: { onAnother: () => void }) {
 
 /** Public abuse report form: anyone can flag a QR code; the operator reviews reports. */
 export function ReportPage() {
+  useDocumentTitle(en.report.title);
   const [searchParams] = useSearchParams();
   const [sent, setSent] = useState(false);
 

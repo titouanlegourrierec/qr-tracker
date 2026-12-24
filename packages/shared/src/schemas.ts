@@ -235,6 +235,8 @@ export const linkSummarySchema = z.discriminatedUnion("ok", [
     ok: z.literal(true),
     slug: slugSchema,
     status: linkStatusSchema,
+    /** Where the QR code leads now (it can change after the code is saved in the list). */
+    targetUrl: z.string(),
     /** Scans by people (bots and link previews excluded) still within the retention period. */
     scans: countSchema,
     lastScanAt: z.iso.datetime().nullable(),

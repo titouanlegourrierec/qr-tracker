@@ -144,6 +144,7 @@ export async function summarizeLinks(
       ok: true,
       slug: entry.slug,
       status: effectiveStatus(entry.row),
+      targetUrl: entry.row.target_url,
       scans: summary?.scans ?? 0,
       lastScanAt: summary?.last_scan ?? null,
     };

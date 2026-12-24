@@ -3,11 +3,13 @@ import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { en } from "../i18n/en.js";
 import { parseSlugInput, parseStatsLink } from "../lib/short-link.js";
 
 /** Manual access to a dashboard: the pasted private link, or the code + secret key. */
 export function StatsEntryPage() {
+  useDocumentTitle(en.statsEntry.title);
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [key, setKey] = useState("");

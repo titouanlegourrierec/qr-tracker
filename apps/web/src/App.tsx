@@ -1,8 +1,10 @@
-import { Link, NavLink, Route, Routes } from "react-router";
+import { useEffect, useRef } from "react";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 
 import { en } from "./i18n/en.js";
 import { CodesPage } from "./pages/CodesPage.js";
 import { CreatePage } from "./pages/CreatePage.js";
+import { DemoPage } from "./pages/DemoPage.js";
 import { LegalPage } from "./pages/LegalPage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 import { PrivacyPage } from "./pages/PrivacyPage.js";
@@ -10,7 +12,25 @@ import { ReportPage } from "./pages/ReportPage.js";
 import { StatsEntryPage } from "./pages/StatsEntryPage.js";
 import { StatsPage } from "./pages/StatsPage.js";
 
+/**
+ * After an in-app navigation, start the new page at its top and move keyboard and
+ * screen-reader focus there, as a full page load would. Not on the first render.
+ */
+function useFocusOnRouteChange(pathname: string): void {
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    (document.scrollingElement ?? document.documentElement).scrollTop = 0;
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [pathname]);
+}
+
 export function App() {
+  const { pathname } = useLocation();
+  useFocusOnRouteChange(pathname);
+  // A dashboard belongs to "My QR codes": that is where people come back to it.
+  const inCodes = pathname === "/codes" || pathname.startsWith("/stats");
   return (
     <>
       {/* Fragment navigation would be swallowed by HashRouter (it would route
@@ -45,8 +65,9 @@ export function App() {
             <NavLink to="/" end>
               {en.app.nav.create}
             </NavLink>
-            <NavLink to="/codes">{en.app.nav.codes}</NavLink>
-            <NavLink to="/stats">{en.app.nav.stats}</NavLink>
+            <Link to="/codes" aria-current={inCodes ? "page" : undefined}>
+              {en.app.nav.codes}
+            </Link>
           </nav>
         </div>
       </header>
@@ -56,6 +77,7 @@ export function App() {
           <Route path="/codes" element={<CodesPage />} />
           <Route path="/stats" element={<StatsEntryPage />} />
           <Route path="/stats/:slug/:key" element={<StatsPage />} />
+          <Route path="/demo" element={<DemoPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/legal" element={<LegalPage />} />
           <Route path="/report" element={<ReportPage />} />

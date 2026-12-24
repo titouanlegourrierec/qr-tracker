@@ -1,8 +1,10 @@
 import { Link } from "react-router";
 
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { en } from "../i18n/en.js";
 
 export function NotFoundPage() {
+  useDocumentTitle(en.notFound.title);
   return (
     <>
       <h1>{en.notFound.title}</h1>

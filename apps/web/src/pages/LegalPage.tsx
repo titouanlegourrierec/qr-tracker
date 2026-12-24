@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { CONTACT_EMAIL } from "../config.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { en } from "../i18n/en.js";
 
 /**
@@ -8,6 +9,7 @@ import { en } from "../i18n/en.js";
  * inline prose rather than en.ts strings: it is a legal-style document.
  */
 export function LegalPage() {
+  useDocumentTitle(en.legal.title);
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
   return (
     <>

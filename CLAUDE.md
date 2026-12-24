@@ -72,6 +72,9 @@ indexes them; `docs/PLAN.md` is the historical pre-implementation plan).
   0004); it stays only for SPA bundles cached from earlier releases — remove it later.
 - react-hooks v7 lint (React Compiler rules): no synchronous setState inside effects, no
   property access on hook-returned objects holding refs during render (destructure them).
+- Confirmations go through `useConfirm` (an in-page `<dialog>`), never `window.confirm`;
+  give the confirm button a name distinct from the button that opened it. jsdom has no
+  `showModal()`/`scrollIntoView()`: `apps/web/test/setup.ts` stubs them.
 - E2E runs 3 Playwright projects (desktop Chrome, mobile Safari, mobile Chrome) against one
   local worker, so `playwright.config.ts` starts it with `--var RATE_LIMIT_MULTIPLIER:10`
   (all browsers share one IP). Production keeps `RATE_LIMIT_MULTIPLIER` at 1.

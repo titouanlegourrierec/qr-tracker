@@ -367,7 +367,7 @@ describe("POST /api/links/summaries", () => {
 
   it("summarizes each code with its own key, in request order", async () => {
     const scanned = await createTestLink();
-    const quiet = await createTestLink();
+    const quiet = await createTestLink("https://example.org/quiet");
     await seedScans(scanned.slug, [
       { at: "2026-09-10T08:00:00.000Z" },
       { at: "2026-09-12T18:30:00.000Z" },
@@ -385,11 +385,19 @@ describe("POST /api/links/summaries", () => {
     expect(res.status).toBe(200);
     const body = await res.json<LinkSummariesResponse>();
     expect(body.summaries).toEqual([
-      { ok: true, slug: quiet.slug, status: "disabled", scans: 0, lastScanAt: null },
+      {
+        ok: true,
+        slug: quiet.slug,
+        status: "disabled",
+        targetUrl: "https://example.org/quiet",
+        scans: 0,
+        lastScanAt: null,
+      },
       {
         ok: true,
         slug: scanned.slug,
         status: "active",
+        targetUrl: "https://example.com/page",
         scans: 2,
         lastScanAt: "2026-09-12T18:30:00.000Z",
       },
@@ -408,7 +416,14 @@ describe("POST /api/links/summaries", () => {
     expect(body.summaries).toEqual([
       { ok: false, slug: other.slug, error: "UNAUTHORIZED" },
       { ok: false, slug: "Zz9yX8w", error: "NOT_FOUND" },
-      { ok: true, slug: mine.slug, status: "active", scans: 0, lastScanAt: null },
+      {
+        ok: true,
+        slug: mine.slug,
+        status: "active",
+        targetUrl: "https://example.com/page",
+        scans: 0,
+        lastScanAt: null,
+      },
     ]);
   });
 

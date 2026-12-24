@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { CONTACT_EMAIL } from "../config.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { en } from "../i18n/en.js";
 
 /**
@@ -8,6 +9,7 @@ import { en } from "../i18n/en.js";
  * it is a legal-style document, not reusable UI strings.
  */
 export function PrivacyPage() {
+  useDocumentTitle(en.privacy.title);
   return (
     <>
       <h1>{en.privacy.title}</h1>

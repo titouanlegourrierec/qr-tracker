@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Download a QR code again** at any time: PNG and SVG from its dashboard, PNG from each
+  card in My QR codes (before, only right after creating it).
+- **Print a poster**: the QR code in large with a headline, an optional line of text and the
+  website it leads to, printed or saved as a PDF from the browser.
+- **Example dashboard** (`#/demo`) with made-up data, linked from the create page, which
+  also explains in three steps how the service works.
+- **Open a dashboard link from My QR codes**, and add a dashboard opened from a link to My QR
+  codes in that browser.
+- `https://` is added to a destination typed without it (`example.org/page`), when creating
+  a QR code and when changing its destination.
+- Each page names the browser tab, and keyboard and screen-reader focus moves to the new
+  page after a navigation.
+- API: each found entry of `POST /api/links/summaries` carries the code's current
+  `targetUrl`.
 - Minor, patch and security Dependabot updates merge themselves once `check` and `e2e` are
   green (a ruleset on `main` requires them); major updates still wait for a human. Version
   updates are proposed 7 days after their release, and the hourly _Monitor_ starts _Deploy_
@@ -15,6 +29,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **After creating a QR code**, the page puts the QR code and its downloads first, then one
+  thing to keep: the private dashboard link (the bare secret key is folded away), with
+  "Open the dashboard" and "Create another QR code" to go on.
+- **Dashboard**: a header says which QR code it is, where it leads, and offers the downloads
+  and a "Manage" button; the numbers come right after a one-line period choice (7 days, 30
+  days, all time, custom dates), with bots, the CSV export and the time zone under "More
+  options". A QR code never scanned says so instead of showing empty charts.
+- **My QR codes** shows one card per code (QR code, name, destination, scans, last scan,
+  status) instead of a table that scrolled sideways on phones. "Export/Import (JSON)" became
+  "Save a backup" / "Restore a backup", with a word on why it matters.
+- The menu has two entries, Create and My QR codes: the "Statistics" page (code and key
+  typed separately) is still at `#/stats`, linked from My QR codes.
+- Confirmations (delete, remove from the list, replace or revoke a read-only link) open an
+  in-page dialog that names the action, instead of the browser's `confirm()`.
+- Plainer wording: "QR code link" for the short link, "dashboard link" for the private
+  statistics link, "Visitors" with a one-line explanation.
 - Dependencies: wrangler 4.173, `@cloudflare/vitest-plugin` 1.11, Vite 8.4, Playwright 1.66,
   React Router 8.5.4, ESLint 10.16, typescript-eslint 8.75, Prettier 3.10, jsdom 31 (web
   tests) and other minor and patch updates; GitHub Actions `setup-node` 7.2 and

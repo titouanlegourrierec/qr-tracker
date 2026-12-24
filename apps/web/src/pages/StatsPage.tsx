@@ -1,62 +1,26 @@
-import { DEFAULT_TIMEZONE, secretKeySchema, slugSchema } from "@qr-tracker/shared";
-import type { Link, StatsResponse } from "@qr-tracker/shared";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { secretKeySchema, slugSchema } from "@qr-tracker/shared";
+import type { Link as LinkInfo, StatsResponse } from "@qr-tracker/shared";
+import { useEffect, useState } from "react";
 import type { SubmitEvent } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
-import { ChartWithTable } from "../components/ChartWithTable.js";
-import { CopyButton } from "../components/CopyButton.js";
 import { ManagePanel } from "../components/ManagePanel.js";
-import { TopList } from "../components/TopList.js";
-import { API_URL } from "../config.js";
+import { StatsHeader } from "../components/StatsHeader.js";
+import { StatsView } from "../components/StatsView.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { en } from "../i18n/en.js";
 import { api, ApiRequestError } from "../lib/api.js";
-import { countryName, isOnWorldMap, languageName } from "../lib/countries.js";
+import { browserTimezone, shiftDate, todayIn } from "../lib/dates.js";
 import { downloadBlob } from "../lib/download.js";
+import { shortUrlFor } from "../lib/short-link.js";
 
-// The world topology and map code only load when a dashboard renders.
-const GeoMapLoader = lazy(() => import("../components/GeoMapLoader.js"));
-
-function browserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIMEZONE;
-  } catch {
-    return DEFAULT_TIMEZONE;
-  }
-}
-
-/** Today's YYYY-MM-DD in the given timezone (en-CA renders ISO dates). */
-function todayIn(tz: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
-}
-
-function shiftDate(date: string, days: number): string {
-  const ms = Date.parse(`${date}T00:00:00Z`) + days * 86_400_000;
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** Date and time in the visitor's own locale (the browser's language settings). */
-function formatDateTime(iso: string | null, tz: string): string {
-  if (iso === null) return en.stats.totals.never;
-  return new Date(iso).toLocaleString(undefined, {
-    timeZone: tz,
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
+const MANAGE_ID = "manage";
 
 function errorMessage(err: unknown): string {
   return err instanceof ApiRequestError ? en.errors[err.code] : en.app.error;
 }
 
-function deviceName(value: string): string {
-  if (value in en.stats.devices) {
-    return en.stats.devices[value as keyof typeof en.stats.devices];
-  }
-  return value;
-}
-
-type QuickRange = "7" | "30" | "all" | null;
+type Period = "7" | "30" | "all" | "custom";
 
 interface Filters {
   from?: string;
@@ -65,7 +29,7 @@ interface Filters {
 }
 
 interface Loaded {
-  link: Link;
+  link: LinkInfo;
   stats: StatsResponse;
 }
 
@@ -79,6 +43,25 @@ export function StatsPage() {
   return <StatsDashboard key={`${slug}/${secretKey}`} slug={slug} secretKey={secretKey} />;
 }
 
+/** The QR code's name, or its code when it has none. */
+function displayName(link: LinkInfo): string {
+  return link.label ?? en.stats.unnamed(link.slug);
+}
+
+function StatusBadges({ link }: { link: LinkInfo }) {
+  if (link.access === "viewer") {
+    return (
+      <>
+        <p className="badge">{en.stats.readOnlyBadge}</p>
+        <p className="muted">{en.stats.readOnlyNote}</p>
+      </>
+    );
+  }
+  if (link.status === "blocked") return <p className="badge">{en.stats.manage.blockedBadge}</p>;
+  if (link.status === "disabled") return <p className="badge">{en.stats.manage.disabledBadge}</p>;
+  return null;
+}
+
 function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }) {
   const tz = browserTimezone();
 
@@ -86,7 +69,7 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
     slugSchema.safeParse(slug).success && secretKeySchema.safeParse(secretKey).success;
 
   const [filters, setFilters] = useState<Filters>({ includeBots: false });
-  const [quick, setQuick] = useState<QuickRange>("all");
+  const [period, setPeriod] = useState<Period>("all");
   const [fromInput, setFromInput] = useState("");
   const [toInput, setToInput] = useState("");
   const [data, setData] = useState<Loaded | null>(null);
@@ -96,6 +79,7 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
   const [reloadToken, setReloadToken] = useState(0);
   // While refetching (filter change), the previous dashboard stays visible.
   const loading = data === null && error === null;
+  useDocumentTitle(data === null ? en.stats.title : en.stats.pageTitle(displayName(data.link)));
 
   useEffect(() => {
     if (!validParams) return;
@@ -138,7 +122,10 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
   function applyRange(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     // An empty field removes that bound; both empty is the same as "All time".
-    setQuick(fromInput === "" && toInput === "" ? "all" : null);
+    if (fromInput === "" && toInput === "") {
+      choosePeriod("all");
+      return;
+    }
     setFilters((current) => ({
       includeBots: current.includeBots,
       ...(fromInput === "" ? {} : { from: fromInput }),
@@ -146,15 +133,16 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
     }));
   }
 
-  function quickRange(days: number | null) {
-    if (days === null) {
-      setQuick("all");
+  function choosePeriod(next: Period) {
+    setPeriod(next);
+    if (next === "custom") return; // the dates form appears; nothing changes until Apply
+    if (next === "all") {
       setFromInput("");
       setToInput("");
       setFilters((current) => ({ includeBots: current.includeBots }));
       return;
     }
-    setQuick(days === 7 ? "7" : "30");
+    const days = next === "7" ? 7 : 30;
     const to = todayIn(tz);
     const from = shiftDate(to, -(days - 1));
     setFromInput(from);
@@ -180,31 +168,29 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
       });
   }
 
+  function goToManage() {
+    const panel = document.getElementById(MANAGE_ID);
+    if (panel === null) return;
+    // Fragment links would be taken for routes by the hash router: scroll and focus instead.
+    panel.scrollIntoView({ block: "start" });
+    panel.focus({ preventScroll: true });
+  }
+
   const stats = data?.stats ?? null;
   const link = data?.link ?? null;
   const today = todayIn(tz);
-  const shortUrl = link === null ? null : `${API_URL}/r/${link.slug}`;
-  const hasGeo =
-    stats?.topCountries.some((entry) => entry.value !== null && isOnWorldMap(entry.value)) ?? false;
+  const owner = link?.access === "owner";
+  // Nothing at all yet (not a quiet period): say what to do rather than show empty charts.
+  const neverScanned = stats?.totals.scans === 0 && period === "all" && !filters.includeBots;
 
   return (
     <>
-      <h1>
-        {en.stats.title}
-        {link !== null && ` — ${link.label ?? link.slug}`}
-      </h1>
-      {shortUrl !== null && (
-        <div className="copy-row">
-          <code>{shortUrl}</code>
-          <CopyButton value={shortUrl} />
-        </div>
+      {owner && (
+        <p className="breadcrumb">
+          <Link to="/codes">← {en.stats.back}</Link>
+        </p>
       )}
-      {link?.access === "viewer" && (
-        <>
-          <p className="badge">{en.stats.readOnlyBadge}</p>
-          <p className="muted">{en.stats.readOnlyNote}</p>
-        </>
-      )}
+      {link === null && <h1>{en.stats.title}</h1>}
 
       {loading && (
         <p className="muted" role="status">
@@ -228,8 +214,75 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
 
       {link !== null && stats !== null && (
         <>
-          <div className="toolbar card">
-            <form className="filters" onSubmit={applyRange}>
+          <StatsHeader
+            name={displayName(link)}
+            slug={link.slug}
+            shortUrl={shortUrlFor(link.slug)}
+            targetUrl={link.targetUrl}
+            badges={<StatusBadges link={link} />}
+            actions={
+              owner ? (
+                <button type="button" onClick={goToManage}>
+                  {en.stats.manage.button}
+                </button>
+              ) : undefined
+            }
+          />
+
+          <div className="stats-controls">
+            <div className="segmented" role="group" aria-label={en.stats.range.label}>
+              {(
+                [
+                  ["7", en.stats.range.last7],
+                  ["30", en.stats.range.last30],
+                  ["all", en.stats.range.all],
+                  ["custom", en.stats.range.custom],
+                ] as const
+              ).map(([value, text]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={period === value}
+                  onClick={() => {
+                    choosePeriod(value);
+                  }}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+            <details className="more-options">
+              <summary>{en.stats.moreOptions}</summary>
+              <div className="more-options-body">
+                <div>
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={filters.includeBots}
+                      onChange={(e) => {
+                        setFilters((current) => ({ ...current, includeBots: e.target.checked }));
+                      }}
+                    />
+                    {en.stats.includeBots}
+                  </label>
+                  <p className="muted field-hint">{en.stats.botsHint}</p>
+                </div>
+                <div>
+                  <button type="button" onClick={exportCsv}>
+                    {en.stats.exportCsv}
+                  </button>
+                  {exportError !== null && (
+                    <p className="error-box" role="alert">
+                      {exportError}
+                    </p>
+                  )}
+                </div>
+                <p className="muted stats-note">{en.stats.timezoneNote(stats.range.tz)}</p>
+              </div>
+            </details>
+          </div>
+          {period === "custom" && (
+            <form className="filters card" onSubmit={applyRange}>
               <label className="field">
                 <span>{en.stats.range.from}</span>
                 <input
@@ -253,171 +306,22 @@ function StatsDashboard({ slug, secretKey }: { slug: string; secretKey: string }
                 />
               </label>
               <button type="submit">{en.stats.range.apply}</button>
-              <div className="segmented" role="group">
-                <button
-                  type="button"
-                  aria-pressed={quick === "7"}
-                  onClick={() => {
-                    quickRange(7);
-                  }}
-                >
-                  {en.stats.range.last7}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={quick === "30"}
-                  onClick={() => {
-                    quickRange(30);
-                  }}
-                >
-                  {en.stats.range.last30}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={quick === "all"}
-                  onClick={() => {
-                    quickRange(null);
-                  }}
-                >
-                  {en.stats.range.all}
-                </button>
-              </div>
             </form>
-            <div className="toolbar-row">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.includeBots}
-                  onChange={(e) => {
-                    setFilters((current) => ({ ...current, includeBots: e.target.checked }));
-                  }}
-                />{" "}
-                {en.stats.includeBots}
-              </label>
-              <button type="button" className="toolbar-export" onClick={exportCsv}>
-                {en.stats.exportCsv}
-              </button>
-            </div>
-            {exportError !== null && (
-              <p className="error-box" role="alert">
-                {exportError}
-              </p>
-            )}
-            <p className="muted stats-note">{en.stats.timezoneNote(stats.range.tz)}</p>
-          </div>
+          )}
 
-          <div className="totals-grid">
-            <div className="card">
-              <span className="value">{stats.totals.scans}</span>
-              <span className="label">{en.stats.totals.scans}</span>
-            </div>
-            <div className="card">
-              <span className="value">{stats.totals.uniqueVisitors}</span>
-              <span className="label">{en.stats.totals.uniqueVisitors}</span>
-            </div>
-            <div className="card">
-              <span className="value value-date">
-                {formatDateTime(stats.totals.firstScanAt, tz)}
-              </span>
-              <span className="label">{en.stats.totals.firstScan}</span>
-            </div>
-            <div className="card">
-              <span className="value value-date">
-                {formatDateTime(stats.totals.lastScanAt, tz)}
-              </span>
-              <span className="label">{en.stats.totals.lastScan}</span>
-            </div>
-          </div>
-          <p className="muted stats-note">{en.stats.visitorsNote}</p>
-
-          {stats.totals.scans === 0 ? (
-            <p className="card">{en.stats.empty}</p>
+          {neverScanned ? (
+            <section className="card empty-state" aria-labelledby="never-scanned">
+              <h2 id="never-scanned">{en.stats.neverScanned.title}</h2>
+              <p className="muted">{en.stats.neverScanned.body}</p>
+            </section>
           ) : (
-            <>
-              <h2 className="section-heading">{en.stats.sections.overTime}</h2>
-              <div className="grid-2">
-                {/* Per-hour data only exists for short ranges; per-day then takes the full row. */}
-                <ChartWithTable
-                  title={en.stats.charts.byDay}
-                  type="line"
-                  labels={stats.byDay.map((p) => p.date)}
-                  values={stats.byDay.map((p) => p.scans)}
-                  {...(stats.byHour === null ? { className: "span-2" } : {})}
-                />
-                {stats.byHour !== null && (
-                  <ChartWithTable
-                    title={en.stats.charts.byHour}
-                    type="bar"
-                    labels={stats.byHour.map((p) => p.hour.replace("T", " "))}
-                    values={stats.byHour.map((p) => p.scans)}
-                  />
-                )}
-              </div>
-
-              <h2 className="section-heading">{en.stats.sections.where}</h2>
-              <div className="card">
-                <h3>{en.stats.map.title}</h3>
-                <Suspense fallback={<p className="muted">{en.app.loading}</p>}>
-                  <GeoMapLoader entries={stats.topCountries} />
-                </Suspense>
-                <p className="muted map-hint">{hasGeo ? en.stats.map.hint : en.stats.map.empty}</p>
-              </div>
-              <div className="grid-2">
-                <TopList
-                  title={en.stats.tops.countries}
-                  entries={stats.topCountries}
-                  format={countryName}
-                />
-                <TopList
-                  title={en.stats.tops.cities}
-                  entries={stats.topCities.map(({ value, country, count }) => ({
-                    // "Paris, France" vs "Paris, United States": cities are ranked per country.
-                    value:
-                      value === null || country === null
-                        ? value
-                        : `${value}, ${countryName(country)}`,
-                    count,
-                  }))}
-                />
-              </div>
-
-              <h2 className="section-heading">{en.stats.sections.when}</h2>
-              <div className="grid-2">
-                <ChartWithTable
-                  title={en.stats.charts.hourOfDay}
-                  type="bar"
-                  labels={stats.hourOfDay.map((_, hour) => `${hour}:00`)}
-                  values={stats.hourOfDay}
-                />
-                <ChartWithTable
-                  title={en.stats.charts.dayOfWeek}
-                  type="bar"
-                  labels={[...en.stats.days]}
-                  values={stats.dayOfWeek}
-                />
-              </div>
-
-              <h2 className="section-heading">{en.stats.sections.audience}</h2>
-              <div className="tops-grid">
-                <TopList
-                  title={en.stats.tops.devices}
-                  entries={stats.topDevices}
-                  format={deviceName}
-                />
-                <TopList title={en.stats.tops.os} entries={stats.topOs} />
-                <TopList title={en.stats.tops.browsers} entries={stats.topBrowsers} />
-                <TopList
-                  title={en.stats.tops.languages}
-                  entries={stats.topLanguages}
-                  format={languageName}
-                />
-              </div>
-            </>
+            <StatsView stats={stats} tz={tz} empty={<p className="card">{en.stats.empty}</p>} />
           )}
 
           {/* A read-only key cannot manage the link: the worker refuses it anyway. */}
-          {link.access === "owner" && (
+          {owner && (
             <ManagePanel
+              id={MANAGE_ID}
               link={link}
               secretKey={secretKey}
               onUpdated={(updated) => {
