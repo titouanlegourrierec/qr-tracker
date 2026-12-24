@@ -7,3 +7,5 @@ playwright-report/
 test-results/
 pnpm-lock.yaml
 CHANGELOG.md
+# Claude Code session worktrees (full copies of this repo)
+.claude/

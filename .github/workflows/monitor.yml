@@ -50,7 +50,7 @@ jobs:
           curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors "$SITE_URL" \
             | grep --quiet --fixed-strings "$API_URL"
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: ".nvmrc"
       - name: Free-plan daily quotas below 70 %

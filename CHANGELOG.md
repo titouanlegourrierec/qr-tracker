@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: wrangler 4.173, `@cloudflare/vitest-plugin` 1.11, Vite 8.4, Playwright 1.66,
+  React Router 8.5.4, ESLint 10.16, typescript-eslint 8.75, Prettier 3.10, jsdom 31 (web
+  tests) and other minor and patch updates; GitHub Actions `setup-node` 7.2 and
+  `pnpm/action-setup` 6.1.1.
+- Shared schemas use zod's `error` option instead of the deprecated `message` (same
+  messages).
+- Dependabot groups security fixes into one pull request, like version updates.
+- The _Dependabot triage_ workflow (labels major updates) runs on `pull_request`: GitHub now
+  blocks `pull_request_target` on public repositories by default, so every run failed to
+  start.
+
+### Security
+
+- **Worker**: Hono 4.13.26 fixes several advisories, among them a router flaw that could skip
+  wildcard middleware (the worker's `/api/*` CORS and body-size cap) for some paths.
+- Build and test tooling, not in the shipped code: Vite 8.4.2 (its dev server could run
+  remote code when exposed on the network), parse5 8.1.1, ws 8.23.1, cross-spawn 7.1.2 and
+  es-toolkit 1.54.0.
+
 ## [1.4.1] - 2026-11-09
 
 ### Changed

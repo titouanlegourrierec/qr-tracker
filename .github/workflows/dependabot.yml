@@ -1,11 +1,16 @@
 name: Dependabot triage
 
 # Flags Dependabot PRs that bump a major version: those may contain breaking changes
-# (msw 3 renamed an option and broke CI on main). pull_request_target provides a token
-# that can label and comment; no code from the pull request is checked out or run.
+# (msw 3 renamed an option and broke CI on main). No code from the pull request is checked
+# out or run.
+#
+# Runs on pull_request, not pull_request_target: GitHub blocks pull_request_target on public
+# repositories by default (every run was a startup failure from December 2026). For a PR
+# opened by Dependabot, the job-level `permissions` below still give the token write access to
+# labels and comments; for anyone else's PR the job is skipped.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}

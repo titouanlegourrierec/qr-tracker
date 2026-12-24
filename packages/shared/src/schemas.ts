@@ -93,7 +93,7 @@ export const updateLinkRequestSchema = z
     status: ownerLinkStatusSchema.optional(),
   })
   .refine((body) => body.targetUrl !== undefined || body.status !== undefined, {
-    message: "At least one of targetUrl or status is required",
+    error: "At least one of targetUrl or status is required",
   });
 export type UpdateLinkRequest = z.infer<typeof updateLinkRequestSchema>;
 
@@ -120,7 +120,7 @@ export type AdminStatusRequest = z.infer<typeof adminStatusRequestSchema>;
 const queryDateSchema = z.iso
   .date()
   .refine((date) => date >= QUERY_DATE_MIN && date <= QUERY_DATE_MAX, {
-    message: `Date must be between ${QUERY_DATE_MIN} and ${QUERY_DATE_MAX}`,
+    error: `Date must be between ${QUERY_DATE_MIN} and ${QUERY_DATE_MAX}`,
   });
 
 /**
@@ -129,7 +129,7 @@ const queryDateSchema = z.iso
  */
 const timezoneQuerySchema = z
   .string()
-  .refine(isValidTimezone, { message: "Unknown timezone" })
+  .refine(isValidTimezone, { error: "Unknown timezone" })
   .transform(canonicalTimezone)
   .default(DEFAULT_TIMEZONE);
 
@@ -141,7 +141,7 @@ export const statsQuerySchema = z
     includeBots: z.stringbool().default(false),
   })
   .refine((q) => q.from === undefined || q.to === undefined || q.from <= q.to, {
-    message: "from must be before to",
+    error: "from must be before to",
   });
 export type StatsQuery = z.infer<typeof statsQuerySchema>;
 
@@ -154,7 +154,7 @@ export const exportQuerySchema = z
     includeBots: z.stringbool().default(false),
   })
   .refine((q) => q.from === undefined || q.to === undefined || q.from <= q.to, {
-    message: "from must be before to",
+    error: "from must be before to",
   });
 export type ExportQuery = z.infer<typeof exportQuerySchema>;
 
