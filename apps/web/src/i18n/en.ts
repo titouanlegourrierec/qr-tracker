@@ -1,6 +1,12 @@
 /**
  * All user-facing strings, centralized so another language can be added later.
  * Keys are grouped by page/feature.
+ *
+ * Words used everywhere, so the same thing always has the same name:
+ * - "QR code link": the short address inside the QR code (…/r/ + 7 characters).
+ * - "dashboard link": the private link to a QR code's statistics and settings (it holds
+ *   the secret key after the #). "read-only link": the same, with a read-only key.
+ * - "secret key": the 43 characters at the end of the dashboard link.
  */
 export const en = {
   app: {
@@ -9,7 +15,6 @@ export const en = {
     nav: {
       create: "Create",
       codes: "My QR codes",
-      stats: "Statistics",
       privacy: "Privacy",
       legal: "Legal notice",
       report: "Report abuse",
@@ -24,6 +29,8 @@ export const en = {
     copy: "Copy",
     copied: "Copied!",
     copyFailed: "Copy failed",
+    cancel: "Cancel",
+    close: "Close",
     framed:
       "For your security, QR Tracker only works when opened directly, not inside another website.",
     openDirectly: "Open QR Tracker",
@@ -34,83 +41,148 @@ export const en = {
     TURNSTILE_FAILED: "The anti-bot verification failed. Reload the page and try again.",
     UNAUTHORIZED: "Invalid secret key.",
     FORBIDDEN: "This link has been blocked by the administrator.",
-    NOT_FOUND: "This link does not exist (or has been deleted).",
+    NOT_FOUND: "This QR code does not exist (or has been deleted).",
     RATE_LIMITED: "Too many requests. Wait a moment and try again.",
     PAYLOAD_TOO_LARGE: "The submitted information is too large.",
     INTERNAL: "Server error. Please try again later.",
     NETWORK: "Could not reach the server. Check your connection.",
   },
+  qr: {
+    alt: (url: string) => `QR code for ${url}`,
+    link: "QR code link",
+    copyLink: "Copy QR code link",
+    destination: "Opens",
+    downloadPng: "Download PNG (for print)",
+    downloadShort: "Download",
+    downloadSvg: "Download SVG",
+    downloadFailed: "The QR code image could not be created. Please try again.",
+    printPoster: "Print a poster",
+  },
+  poster: {
+    title: "Print a poster",
+    intro: "A page with the QR code in large, ready to print or to save as a PDF.",
+    headlineLabel: "Headline",
+    defaultHeadline: "Scan me",
+    captionLabel: "Text under the QR code (optional)",
+    captionPlaceholder: "Answer our survey in 2 minutes",
+    showHost: (host: string) => `Show where it leads (${host})`,
+    opens: (host: string) => `Opens ${host}`,
+    hint: "Your browser's print window opens next: pick a printer, or choose “Save as PDF”.",
+    print: "Print",
+  },
   create: {
     title: "Create a QR code",
-    intro:
-      "Generate a free QR code for any web address and track how often it gets scanned. No account needed.",
+    pageTitle: "Free QR codes with anonymous scan statistics",
+    intro: "Make a free QR code for any link and see how often it gets scanned. No account needed.",
     urlLabel: "Destination address",
-    urlPlaceholder: "https://example.org/my-page",
-    labelLabel: "Name (optional — helps you find it later)",
+    urlHint: "The page people land on when they scan: a website, a form, a document…",
+    urlPlaceholder: "example.org/my-page",
+    labelLabel: "Name (optional, only you see it)",
     labelPlaceholder: "Hallway poster, building B",
     submit: "Create QR code",
     creating: "Creating…",
     turnstileLoading: "Anti-bot verification in progress…",
-    urlInvalid: "Invalid address: use a public http(s) link.",
-    success: "QR code created!",
-    qrAlt: (url: string) => `QR code for ${url}`,
-    downloadPng: "Download PNG (print)",
-    downloadSvg: "Download SVG",
-    downloadFailed: "The QR code image could not be created. Please try again.",
-    shortLink: "Short link",
-    keyTitle: "Secret key — shown only once",
-    keyWarning:
-      "Store this key somewhere safe: it is the only way to view this QR code's statistics and manage it. It can never be shown or recovered again.",
-    keySaved: "I have saved my secret key somewhere safe",
-    copyShortLink: "Copy link",
-    copyKey: "Copy key",
-    copyStatsLink: "Copy private link",
-    statsLink: "Private statistics link (bookmark it)",
-    statsLinkHint:
-      "This link contains your secret key after the # symbol: it is never sent to the server.",
-    savedLocally: "This QR code was added to “My QR codes” in this browser only.",
-    notSavedLocally:
-      "This browser could not keep a copy in “My QR codes” (private browsing or full storage). Copy the private statistics link now: without it, you will lose access to this QR code's statistics.",
+    urlRequired: "Enter the address the QR code should open.",
+    urlInvalid: "This address can't be used: enter a public web address, such as example.org/page.",
+    how: {
+      title: "How it works",
+      steps: [
+        {
+          title: "Paste your link",
+          body: "Any web page: a website, a form, a document. You can change it later without reprinting.",
+        },
+        {
+          title: "Print the QR code",
+          body: "Download it as an image, or print a ready-made poster.",
+        },
+        {
+          title: "Follow the scans",
+          body: "See how many people scan it, when, where and on which devices, without ever knowing who they are.",
+        },
+      ],
+      noAccount:
+        "There is no account: each QR code comes with its own private dashboard link. Keep it, it is your way back to the statistics.",
+      demo: "See an example dashboard",
+    },
+    result: {
+      title: "Your QR code is ready",
+      pageTitle: "QR code created",
+      printTitle: "Print it",
+      name: "Name",
+      testTip: "Test it with your phone before printing many copies. Your own scans count too.",
+      keepTitle: "Keep your private dashboard link",
+      keepIntro:
+        "It opens this QR code's statistics and settings. There is no account, so this link is the only way back, and it cannot be recovered. Anyone who has it can change or delete the QR code: keep it private.",
+      keepWhere: "Bookmark it, or keep it in your notes or password manager.",
+      linkLabel: "Dashboard link",
+      copyLink: "Copy dashboard link",
+      savedLocally: "A copy was also added to My QR codes, in this browser only.",
+      notSavedLocally:
+        "This browser could not keep a copy in My QR codes (private browsing or full storage). Copy the dashboard link now: without it, you will never see this QR code's statistics again.",
+      saved: "I have saved my dashboard link",
+      keyDetails: "Show the secret key on its own",
+      keyDetailsBody:
+        "The secret key is the end of the dashboard link. With the QR code's 7-character code, it also opens the dashboard.",
+      copyKey: "Copy secret key",
+      openDashboard: "Open the dashboard",
+      another: "Create another QR code",
+      leaveTitle: "Leave without the dashboard link?",
+      leaveBody:
+        "This browser did not keep this QR code. Without its dashboard link, you will never see its statistics again.",
+      leaveConfirm: "Leave anyway",
+    },
   },
   codes: {
     title: "My QR codes",
     intro:
-      "This list is stored in this browser only. Export it as JSON to back it up or move it to another device.",
+      "The QR codes created in this browser. Open one to see its statistics, download it again or change where it leads.",
+    create: "Create a QR code",
     empty: "No QR codes saved in this browser yet.",
-    columns: {
-      label: "Name",
-      slug: "Code",
-      created: "Created",
-      scans: "Scans",
-      lastScan: "Last scan",
-      actions: "Actions",
-    },
+    emptyHint:
+      "Create one, or open a QR code you made somewhere else with its dashboard link (below).",
+    listLabel: "QR codes",
     status: { disabled: "Disabled", blocked: "Blocked" },
-    never: "Never",
-    pending: "…",
-    unavailable: "—",
-    linkDeleted: "Deleted",
-    keyInvalid: "Key not valid",
+    created: (date: string) => `Created ${date}`,
+    code: (slug: string) => `code ${slug}`,
+    scans: (n: number) => (n === 1 ? "scan" : "scans"),
+    lastScan: (date: string) => `Last scan ${date}`,
+    neverScanned: "Not scanned yet",
+    pending: "Loading…",
+    unavailable: "Scan count unavailable",
+    linkDeleted: "This QR code was deleted.",
+    keyInvalid: "The key kept for this QR code does not work any more.",
     summaryError: "Scan counts could not be loaded.",
     open: "Statistics",
     remove: "Remove from list",
+    removeTitle: "Remove from this list?",
     removeConfirm:
-      "Remove this QR code from the local list? (The link will keep working; without the key, you will not be able to view its statistics again.)",
-    export: "Export (JSON)",
-    import: "Import (JSON)",
-    importError: "Invalid file: this list could not be imported.",
-    importSuccess: (n: number) => `${n} QR code${n === 1 ? "" : "s"} imported.`,
+      "The QR code keeps working, but without its dashboard link you will not be able to see its statistics again. Save the link first if you still need it.",
+    removeConfirmButton: "Yes, remove it",
     noLabel: "(unnamed)",
+    openTitle: "Open a QR code from its link",
+    openIntro:
+      "Made a QR code in another browser, or received a read-only link? Paste its dashboard link here.",
+    openLabel: "Dashboard link",
+    openSubmit: "Open",
+    openInvalid: "Paste the whole dashboard link: it contains “#/stats/”.",
+    openWithKey: "I have the 7-character code and the secret key instead",
+    backupTitle: "Keep this list safe",
+    backupIntro:
+      "This list exists only in this browser: clearing your browsing data deletes it, and other browsers or devices don't see it. Save a backup file to restore it later or somewhere else.",
+    export: "Save a backup",
+    import: "Restore a backup",
+    importError: "Invalid file: this backup could not be restored.",
+    importSuccess: (n: number) => `${n} QR code${n === 1 ? "" : "s"} restored.`,
   },
   report: {
     title: "Report a QR code",
     intro:
       "Did a QR code made with this service lead to a scam, malware or other harmful content? Tell us which one: every report is reviewed, and harmful links are blocked for everyone.",
-    codeLabel: "Short link or code",
+    codeLabel: "QR code link or code",
     codeHint:
       "The address your phone showed when scanning (…/r/ followed by 7 characters), or just those 7 characters.",
     codePlaceholder: "https://…/r/Ab3xY9z",
-    codeInvalid: "Enter the short link (…/r/ followed by 7 characters) or its 7-character code.",
+    codeInvalid: "Enter the QR code link (…/r/ followed by 7 characters) or its 7-character code.",
     reasonLegend: "What is wrong with it?",
     reasons: {
       phishing: "Phishing or scam (asks for passwords, payment details…)",
@@ -128,40 +200,80 @@ export const en = {
     another: "Report another QR code",
   },
   statsEntry: {
-    title: "View statistics",
-    intro: "Paste the private statistics link, or enter the link code and its secret key.",
-    slugLabel: "Link code or private link",
-    slugHint: "The 7-character code, or the whole private link (…#/stats/…) you bookmarked.",
+    title: "Open a dashboard",
+    intro:
+      "Paste the private dashboard link, or enter the QR code's 7-character code and its secret key.",
+    slugLabel: "Dashboard link or 7-character code",
+    slugHint:
+      "The whole link you saved (…#/stats/…), or the 7 characters at the end of the QR code link.",
     keyLabel: "Secret key",
-    keyHint: "Not needed when you paste the private link.",
-    submit: "Show statistics",
+    keyHint: "Not needed when you paste the dashboard link.",
+    submit: "Open the dashboard",
     invalid: "Badly formatted code or key.",
     invalidEntry:
-      "Paste the whole private link, or enter the 7-character link code with its 43-character secret key.",
+      "Paste the whole dashboard link, or enter the 7-character code with its 43-character secret key.",
   },
   stats: {
     title: "Statistics",
+    pageTitle: (name: string) => `${name} – statistics`,
+    unnamed: (slug: string) => `QR code ${slug}`,
+    back: "My QR codes",
     loading: "Loading statistics…",
+    manage: {
+      button: "Manage",
+      title: "Manage this QR code",
+      targetLabel: "Destination address",
+      targetHint: "Change it at any time: the printed QR code then opens the new address.",
+      save: "Save",
+      saved: "Destination updated.",
+      disable: "Disable link",
+      enable: "Re-enable link",
+      disableHint: "A disabled QR code shows a “link disabled” page instead of the destination.",
+      disabledBadge: "Disabled",
+      blockedBadge: "Blocked by the administrator",
+      notInList: "This QR code is not in My QR codes in this browser.",
+      addToList: "Add it to My QR codes",
+      addedToList: "Added to My QR codes.",
+      addFailed: "This browser could not save it (private browsing or full storage).",
+      deleteTitle: "Delete this QR code",
+      delete: "Delete permanently",
+      deleteConfirmTitle: "Delete this QR code?",
+      deleteConfirm:
+        "This deletes the QR code and all of its statistics, for good. The printed QR code will stop working.",
+      deleteConfirmButton: "Yes, delete it",
+      deleted: "QR code deleted.",
+    },
     totals: {
       scans: "Scans",
-      uniqueVisitors: "Visitors (unique per day)",
+      uniqueVisitors: "Visitors",
       firstScan: "First scan",
       lastScan: "Last scan",
       never: "—",
     },
     range: {
-      from: "From",
-      to: "To",
-      apply: "Apply",
+      label: "Period",
       last7: "7 days",
       last30: "30 days",
       all: "All time",
+      custom: "Custom",
+      from: "From",
+      to: "To",
+      apply: "Apply",
     },
+    moreOptions: "More options",
     includeBots: "Include bots and link previews",
+    botsHint:
+      "Apps such as WhatsApp or Slack open links to show a preview; they are left out by default.",
     visitorsNote:
-      "To protect privacy, visitors are never recognized from one day to the next: someone who scans on three different days counts as three visitors.",
+      "Visitors: each person counts once per day. To protect privacy, nobody is recognized from one day to the next.",
     timezoneNote: (tz: string) =>
       `Dates and times use your browser's time zone (${tz}). In the CSV export, scan times are in UTC.`,
+    exportCsv: "Export scans (CSV)",
+    empty: "No scans in this period.",
+    neverScanned: {
+      title: "No scans yet",
+      body: "As soon as someone scans this QR code, the numbers and charts show up here. Print it and try it with your phone: your own scans count too.",
+    },
     sections: {
       overTime: "Scans over time",
       where: "Where people scan",
@@ -200,23 +312,6 @@ export const en = {
     readOnlyBadge: "Read-only view",
     readOnlyNote:
       "The owner of this QR code shared its statistics with you: you can view and export them, but not change the QR code.",
-    exportCsv: "Export scans (CSV)",
-    empty: "No scans in this period.",
-    manage: {
-      title: "Manage this QR code",
-      targetLabel: "Destination address",
-      save: "Save",
-      saved: "Destination updated.",
-      disable: "Disable link",
-      enable: "Re-enable link",
-      disabledBadge: "Disabled",
-      blockedBadge: "Blocked by the administrator",
-      deleteTitle: "Delete this QR code",
-      delete: "Delete permanently",
-      deleteConfirm:
-        "Permanently delete this QR code and all of its statistics? This cannot be undone, and the printed QR code will stop working.",
-      deleted: "QR code deleted.",
-    },
     share: {
       title: "Share the statistics (read-only)",
       intro:
@@ -230,8 +325,19 @@ export const en = {
       revoked: "Read-only link revoked: it no longer opens the statistics.",
       notKept:
         "A read-only link exists, but this browser has no copy of it. Replace it to get a new one (the current link will stop working).",
-      replaceConfirm: "Create a new read-only link? The current one will stop working.",
-      revokeConfirm: "Revoke the read-only link? Whoever has it will no longer see the statistics.",
+      replaceConfirmTitle: "Replace the read-only link?",
+      replaceConfirm: "You get a new read-only link, and the current one stops working.",
+      replaceConfirmButton: "Yes, replace it",
+      revokeConfirmTitle: "Revoke the read-only link?",
+      revokeConfirm: "Whoever has it will no longer see the statistics.",
+      revokeConfirmButton: "Yes, revoke it",
+    },
+    demo: {
+      pageTitle: "Example dashboard",
+      label: "Open day poster (example)",
+      targetUrl: "https://example.org/open-day",
+      note: "Made-up data, to show what a dashboard looks like. Each QR code you create gets its own.",
+      create: "Create your QR code",
     },
   },
   privacy: {

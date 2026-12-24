@@ -2,8 +2,8 @@ import type { LinkSummariesRequest, LinkSummary } from "@qr-tracker/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { saveCode, loadCodes } from "../src/lib/storage.js";
 import { CodesPage } from "../src/pages/CodesPage.js";
@@ -30,7 +30,7 @@ function mockSummaries(bySlug: Record<string, LinkSummary> = {}) {
               ok: true,
               slug,
               status: "active",
-              targetUrl: "https://example.org/",
+              targetUrl: "https://example.org/page",
               scans: 0,
               lastScanAt: null,
             },
@@ -44,9 +44,17 @@ function mockSummaries(bySlug: Record<string, LinkSummary> = {}) {
 function renderPage(state?: unknown) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: "/codes", state }]}>
-      <CodesPage />
+      <Routes>
+        <Route path="/codes" element={<CodesPage />} />
+        <Route path="/stats/:slug/:key" element={<p>dashboard opened</p>} />
+      </Routes>
     </MemoryRouter>,
   );
+}
+
+/** The card of the QR code named `name`. */
+function card(name: string): HTMLElement {
+  return screen.getByRole("listitem", { name: new RegExp(name) });
 }
 
 beforeEach(() => {
@@ -54,23 +62,25 @@ beforeEach(() => {
 });
 
 describe("CodesPage", () => {
-  it("shows an empty state", () => {
+  it("shows an empty state that points to creating or opening a QR code", () => {
     renderPage();
     expect(screen.getByText(/No QR codes saved/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create a QR code" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("heading", { name: "Open a QR code from its link" })).toBeVisible();
   });
 
   it("lists stored codes with a stats link carrying the key in the route", async () => {
     seed("aaaaaaa", "Poster B");
     renderPage();
-    expect(screen.getByText("Poster B")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Poster B" })).toBeInTheDocument();
     // MemoryRouter renders plain hrefs; in production HashRouter prefixes "#".
-    const link = screen.getByRole("link", { name: "Statistics" });
+    const link = within(card("Poster B")).getByRole("link", { name: "Statistics" });
     expect(link).toHaveAttribute("href", `/stats/aaaaaaa/${KEY}`);
     // Let the summary request settle so it cannot leak into the next test.
-    expect(await screen.findByText("Never")).toBeInTheDocument();
+    expect(await screen.findByText("Not scanned yet", { exact: false })).toBeInTheDocument();
   });
 
-  it("shows each code's scans, last scan and status, with its own key", async () => {
+  it("shows each code's destination, scans, last scan and status, with its own key", async () => {
     seed("aaaaaaa", "Poster B");
     seed("bbbbbbb", "Flyer C");
     seed("ccccccc", "Old sticker");
@@ -80,7 +90,7 @@ describe("CodesPage", () => {
         ok: true,
         slug: "aaaaaaa",
         status: "active",
-        targetUrl: "https://example.org/",
+        targetUrl: "https://example.org/poster",
         scans: 128,
         lastScanAt: "2026-10-01T09:00:00.000Z",
       },
@@ -88,7 +98,7 @@ describe("CodesPage", () => {
         ok: true,
         slug: "bbbbbbb",
         status: "disabled",
-        targetUrl: "https://example.org/",
+        targetUrl: "https://example.org/flyer",
         scans: 0,
         lastScanAt: null,
       },
@@ -97,22 +107,28 @@ describe("CodesPage", () => {
     });
     renderPage();
 
-    const poster = (await screen.findByText("128")).closest("tr");
-    expect(poster).not.toBeNull();
-    if (poster === null) return;
-    expect(within(poster).getByText("Poster B")).toBeInTheDocument();
-    expect(
-      within(poster).getByText(
-        new Date("2026-10-01T09:00:00.000Z").toLocaleDateString(undefined, { dateStyle: "medium" }),
-      ),
-    ).toBeInTheDocument();
+    await screen.findByText("128");
+    const poster = card("Poster B");
+    expect(within(poster).getByText(/https:\/\/example\.org\/poster/)).toBeInTheDocument();
+    expect(poster).toHaveTextContent(/128\s*scans/);
+    const lastScan = new Date("2026-10-01T09:00:00.000Z").toLocaleDateString(undefined, {
+      dateStyle: "medium",
+    });
+    expect(within(poster).getByText(`Last scan ${lastScan}`, { exact: false })).toBeInTheDocument();
+    // Found codes can be downloaded again.
+    expect(within(poster).getByRole("button", { name: "Download" })).toBeInTheDocument();
 
-    const flyer = screen.getByText("Flyer C").closest("tr");
-    if (flyer === null) throw new Error("missing row");
+    const flyer = card("Flyer C");
     expect(within(flyer).getByText("Disabled")).toBeInTheDocument();
-    expect(within(flyer).getByText("Never")).toBeInTheDocument();
-    expect(screen.getByText("Deleted")).toBeInTheDocument();
-    expect(screen.getByText("Key not valid")).toBeInTheDocument();
+    expect(within(flyer).getByText("Not scanned yet", { exact: false })).toBeInTheDocument();
+
+    // Nothing to download for a deleted code or one whose key no longer works.
+    const deleted = card("Old sticker");
+    expect(within(deleted).getByText("This QR code was deleted.")).toBeInTheDocument();
+    expect(within(deleted).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    const rotated = card("Rotated");
+    expect(within(rotated).getByText(/does not work any more/)).toBeInTheDocument();
+    expect(within(rotated).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
 
     // One request for the whole list, each code with its key.
     expect(seen).toHaveLength(1);
@@ -126,7 +142,7 @@ describe("CodesPage", () => {
         ok: true,
         slug: "aaaaaaa",
         status: "active",
-        targetUrl: "https://example.org/",
+        targetUrl: "https://example.org/poster",
         scans: 7,
         lastScanAt: null,
       },
@@ -137,6 +153,7 @@ describe("CodesPage", () => {
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(within(card("Poster B")).getByText("Scan count unavailable")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -147,18 +164,39 @@ describe("CodesPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("QR code deleted.");
   });
 
-  it("removes a code after confirmation", async () => {
+  it("removes a code only once the in-page confirmation is accepted", async () => {
     seed("aaaaaaa");
     const user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
-    await screen.findByText("Never");
+    await screen.findByText("Not scanned yet", { exact: false });
+
     await user.click(screen.getByRole("button", { name: "Remove from list" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove from this list?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(loadCodes()).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Remove from list" }));
+    await user.click(screen.getByRole("button", { name: "Yes, remove it" }));
     expect(loadCodes()).toHaveLength(0);
     expect(screen.getByText(/No QR codes saved/)).toBeInTheDocument();
   });
 
-  it("imports a JSON backup", async () => {
+  it("opens a dashboard from a pasted private link", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const field = screen.getByLabelText("Dashboard link");
+    await user.type(field, "not a link");
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Paste the whole dashboard link");
+
+    await user.clear(field);
+    await user.type(field, `https://someone.github.io/qr-tracker/#/stats/aaaaaaa/${KEY}`);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByText("dashboard opened")).toBeInTheDocument();
+  });
+
+  it("restores a backup file", async () => {
     const user = userEvent.setup();
     renderPage();
     const payload = JSON.stringify({
@@ -173,18 +211,18 @@ describe("CodesPage", () => {
       ],
     });
     const file = new File([payload], "backup.json", { type: "application/json" });
-    await user.upload(screen.getByLabelText("Import (JSON)"), file);
+    await user.upload(screen.getByLabelText("Restore a backup"), file);
 
-    expect(await screen.findByText("1 QR code imported.")).toBeInTheDocument();
-    expect(screen.getByText("Imported")).toBeInTheDocument();
-    expect(await screen.findByText("Never")).toBeInTheDocument();
+    expect(await screen.findByText("1 QR code restored.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Imported" })).toBeInTheDocument();
+    expect(await screen.findByText("Not scanned yet", { exact: false })).toBeInTheDocument();
   });
 
-  it("reports invalid import files", async () => {
+  it("reports invalid backup files", async () => {
     const user = userEvent.setup();
     renderPage();
     const file = new File(["{broken"], "bad.json", { type: "application/json" });
-    await user.upload(screen.getByLabelText("Import (JSON)"), file);
+    await user.upload(screen.getByLabelText("Restore a backup"), file);
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid file");
   });
 });

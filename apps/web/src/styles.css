@@ -106,8 +106,9 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* Programmatic focus target for the skip link — no visible ring needed. */
-main:focus {
+/* Programmatic focus targets (skip link, new page, "Manage") — no visible ring needed. */
+main:focus,
+[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -806,27 +807,336 @@ details.chart-data summary {
   margin: 0;
 }
 
-/* QR preview */
+/* QR codes */
 .qr-preview {
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
   align-items: flex-start;
 }
-.qr-preview img,
-.qr-preview svg {
-  width: 180px;
-  height: 180px;
+.qr-preview > div {
+  flex: 1;
+  min-width: min(16rem, 100%);
+}
+.qr-large,
+.qr-small,
+.qr-thumb {
+  display: block;
+  flex: none;
   /* Always white: a QR code must stay scannable in dark mode too. */
   background: white;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);
-  padding: 10px;
 }
-.qr-preview > div {
+.qr-large {
+  width: 240px;
+  height: 240px;
+  padding: 12px;
+}
+.qr-small {
+  width: 132px;
+  height: 132px;
+  padding: 8px;
+}
+.qr-thumb {
+  width: 76px;
+  height: 76px;
+  padding: 5px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.qr-placeholder {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+/* Label / value pairs (destination, QR code link…) */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  margin: 0 0 0.5rem;
+}
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.facts .copy-row {
+  margin: 0;
+}
+.fact-url {
+  overflow-wrap: anywhere;
+}
+/* Long destinations (form links run to hundreds of characters) stop at two lines. */
+.fact-url-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 480px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+  .facts dd + dt {
+    margin-top: 0.45rem;
+  }
+}
+
+/* "How it works" on the create page */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+.steps > li {
+  counter-increment: step;
+  margin: 0;
+}
+.steps h3 {
+  margin: 0 0 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.steps h3::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex: none;
+}
+.steps p {
+  margin: 0;
+}
+
+/* After creating a QR code */
+.key-details {
+  margin-top: 0.75rem;
+}
+.key-details summary,
+.more-options summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.key-details[open] summary {
+  margin-bottom: 0.4rem;
+}
+
+/* Dashboard */
+.breadcrumb {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+.breadcrumb a {
+  text-decoration: none;
+}
+.stats-header {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+.stats-header-body {
+  flex: 1;
+  min-width: 0;
+}
+.stats-header h1 {
+  margin-top: 0;
+}
+.stats-header .actions-row {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  /* Phones: the QR code beside the name only, the rest full width below it, smaller
+     buttons: the numbers come sooner. */
+  .stats-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    padding: 1rem;
+  }
+  .stats-header-body {
+    display: contents;
+  }
+  .stats-header-body > :not(h1) {
+    grid-column: 1 / -1;
+    /* Grid items keep their margins (no collapsing): the grid gap spaces them. */
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .stats-header h1 {
+    margin: 0;
+  }
+  .stats-header .qr-small {
+    width: 64px;
+    height: 64px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+  }
+  .stats-header h1 {
+    font-size: 1.3rem;
+  }
+  .stats-header .actions-row button {
+    font-size: 0.85rem;
+    padding: 0.35rem 0.65rem;
+  }
+  .stats-header .copy-row code {
+    min-width: 100%;
+    font-size: 0.8rem;
+  }
+  .segmented button {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+}
+
+.stats-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 1rem 0 0;
+}
+.more-options summary {
+  padding: 0.5rem 0;
+}
+.more-options[open] {
+  flex-basis: 100%;
+}
+.more-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-top: 0.4rem;
+}
+.more-options-body .field-hint,
+.more-options-body .error-box {
+  margin-bottom: 0;
+}
+.empty-state h2 {
+  margin-top: 0;
+}
+.empty-state > :last-child {
+  margin-bottom: 0;
+}
+
+.demo-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-ring);
+  border-radius: var(--radius);
+  padding: 0.85rem 1.1rem;
+  margin: 0 0 1rem;
+}
+.demo-note p {
+  margin: 0;
+  flex: 1;
+  min-width: min(18rem, 100%);
+}
+
+.manage-panel .notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.9rem;
+  margin: 0.9rem 0;
+}
+.manage-panel .notice-row p {
+  margin: 0;
+}
+
+/* My QR codes */
+.code-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 0.9rem;
+}
+.code-card {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+  margin: 0;
+}
+.code-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.code-card .code-name {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.code-card p {
+  margin: 0.15rem 0;
+}
+.code-target {
+  font-size: 0.92rem;
+}
+.code-scans strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.code-meta {
+  font-size: 0.85rem;
+}
+.code-card .actions-row {
+  margin-bottom: 0;
+}
+@media (max-width: 480px) {
+  .code-card {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: flex-end;
+}
+.inline-form .field {
   flex: 1;
   min-width: min(16rem, 100%);
+  margin: 0;
 }
 
 .actions-row {
@@ -834,6 +1144,53 @@ details.chart-data summary {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.75rem 0;
+}
+/* Buttons from a nested group (QR downloads) line up with their neighbours. */
+.actions-row > .actions-row {
+  display: contents;
+}
+.actions-row > .error-box {
+  flex-basis: 100%;
+}
+
+/* Dialogs (confirmations, poster) */
+.modal {
+  width: min(30rem, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--shadow-md);
+}
+.modal::backdrop {
+  background: rgba(15, 17, 21, 0.55);
+}
+.modal > h2:first-child {
+  margin-top: 0;
+}
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+button.danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+  font-weight: 600;
+}
+button.danger-solid:hover {
+  background: color-mix(in srgb, var(--danger) 85%, var(--text));
+  border-color: var(--danger);
+  color: var(--surface);
+}
+
+/* The poster exists for print only (see below). */
+.print-poster {
+  display: none;
 }
 
 .badge {
@@ -860,10 +1217,61 @@ details.chart-data summary {
   h1 {
     font-size: 1.45rem;
   }
-  .qr-preview img,
-  .qr-preview svg {
-    width: 150px;
-    height: 150px;
+  .qr-large {
+    width: 200px;
+    height: 200px;
+  }
+}
+
+/* Printing: a poster when one was asked for, otherwise the page without its chrome. */
+@media print {
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .modal {
+    display: none !important;
+  }
+  body:has(.print-poster) #root {
+    display: none;
+  }
+  .print-poster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6mm;
+    min-height: 90vh;
+    text-align: center;
+    color: #000000;
+    background: #ffffff;
+    font-family: "Inter Variable", system-ui, sans-serif;
+  }
+  .print-poster p {
+    margin: 0;
+  }
+  .poster-headline {
+    font-size: 40pt;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .poster-qr {
+    width: 120mm;
+    max-width: 80vw;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .poster-caption {
+    font-size: 20pt;
+    max-width: 150mm;
+  }
+  .poster-link {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12pt;
+  }
+  .poster-host {
+    font-size: 12pt;
+    color: #444444;
   }
 }
 

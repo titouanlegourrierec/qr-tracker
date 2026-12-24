@@ -5,36 +5,43 @@ import type { SubmitEvent } from "react";
 import { Link } from "react-router";
 
 import { CopyButton } from "../components/CopyButton.js";
+import { QrDownloads } from "../components/QrDownloads.js";
+import { QrImage } from "../components/QrImage.js";
+import { useConfirm } from "../hooks/useConfirm.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useTurnstile } from "../hooks/useTurnstile.js";
 import { en } from "../i18n/en.js";
 import { api, ApiRequestError } from "../lib/api.js";
-import { downloadBlob, downloadUrl } from "../lib/download.js";
-import { qrPngDataUrl, qrSvg } from "../lib/qr.js";
 import { privateStatsUrl } from "../lib/short-link.js";
 import { saveCode } from "../lib/storage.js";
+import { withDefaultScheme } from "../lib/url-input.js";
 
 interface Created {
   response: CreateLinkResponse;
+  /** The destination as stored (normalized), and the optional name. */
+  targetUrl: string;
+  label: string | null;
   /** False when this browser refused to keep the code in "My QR codes". */
   savedLocally: boolean;
 }
 
-function CreationResult({ created: { response: created, savedLocally } }: { created: Created }) {
-  const [svg, setSvg] = useState<string | null>(null);
-  const [keySaved, setKeySaved] = useState(false);
-  const [downloadFailed, setDownloadFailed] = useState(false);
-  const successRef = useRef<HTMLParagraphElement>(null);
-  const statsUrl = privateStatsUrl(created.slug, created.secretKey);
+function CreationResult({ created, onAnother }: { created: Created; onAnother: () => void }) {
+  const { response, targetUrl, label, savedLocally } = created;
+  const [saved, setSaved] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const statsUrl = privateStatsUrl(response.slug, response.secretKey);
+  useDocumentTitle(en.create.result.pageTitle);
 
-  // The form was just replaced under the keyboard focus: move it to the confirmation.
+  // The form was just replaced under the keyboard focus: move it to the new heading.
   useEffect(() => {
-    successRef.current?.focus();
+    headingRef.current?.focus();
   }, []);
 
-  // The key is shown only once: until its owner confirms they kept it, closing or
-  // reloading the tab asks for confirmation first.
+  // The dashboard link is shown only once: until its owner confirms they kept it, closing
+  // or reloading the tab asks for confirmation first.
   useEffect(() => {
-    if (keySaved) return;
+    if (saved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -42,129 +49,159 @@ function CreationResult({ created: { response: created, savedLocally } }: { crea
     return () => {
       window.removeEventListener("beforeunload", warn);
     };
-  }, [keySaved]);
+  }, [saved]);
 
-  useEffect(() => {
-    let cancelled = false;
-    qrSvg(created.shortUrl)
-      .then((markup) => {
-        if (!cancelled) setSvg(markup);
-      })
-      .catch(() => {
-        if (!cancelled) setSvg(null);
+  async function another() {
+    // Without the local copy, leaving this screen loses the link for good: ask first.
+    if (!savedLocally && !saved) {
+      const leave = await confirm({
+        title: en.create.result.leaveTitle,
+        body: en.create.result.leaveBody,
+        confirmLabel: en.create.result.leaveConfirm,
+        danger: true,
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [created.shortUrl]);
+      if (!leave) return;
+    }
+    onAnother();
+  }
 
   return (
-    <section aria-label={en.create.success}>
-      <p ref={successRef} className="success-box" role="status" tabIndex={-1}>
-        {en.create.success}
-      </p>
+    <>
+      <h1 ref={headingRef} tabIndex={-1}>
+        {en.create.result.title}
+      </h1>
 
-      <div className="card">
+      <section className="card" aria-labelledby="result-print">
+        <h2 id="result-print">{en.create.result.printTitle}</h2>
         <div className="qr-preview">
-          {svg !== null && (
-            <img
-              src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
-              alt={en.create.qrAlt(created.shortUrl)}
-            />
-          )}
+          <QrImage
+            value={response.shortUrl}
+            alt={en.qr.alt(response.shortUrl)}
+            className="qr-large"
+          />
           <div>
-            <p className="muted">{en.create.shortLink}</p>
-            <div className="copy-row">
-              <code>{created.shortUrl}</code>
-              <CopyButton value={created.shortUrl} label={en.create.copyShortLink} />
-            </div>
-            <div className="actions-row">
-              <button
-                type="button"
-                onClick={() => {
-                  setDownloadFailed(false);
-                  qrPngDataUrl(created.shortUrl).then(
-                    (url) => {
-                      downloadUrl(url, `qr-${created.slug}.png`);
-                    },
-                    () => {
-                      setDownloadFailed(true);
-                    },
-                  );
-                }}
-              >
-                {en.create.downloadPng}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDownloadFailed(false);
-                  qrSvg(created.shortUrl).then(
-                    (markup) => {
-                      downloadBlob(
-                        new Blob([markup], { type: "image/svg+xml" }),
-                        `qr-${created.slug}.svg`,
-                      );
-                    },
-                    () => {
-                      setDownloadFailed(true);
-                    },
-                  );
-                }}
-              >
-                {en.create.downloadSvg}
-              </button>
-            </div>
-            {downloadFailed && (
-              <p className="error-box" role="alert">
-                {en.create.downloadFailed}
-              </p>
-            )}
+            <dl className="facts">
+              {label !== null && (
+                <>
+                  <dt>{en.create.result.name}</dt>
+                  <dd>{label}</dd>
+                </>
+              )}
+              <dt>{en.qr.destination}</dt>
+              <dd className="fact-url">{targetUrl}</dd>
+              <dt>{en.qr.link}</dt>
+              <dd>
+                <div className="copy-row">
+                  <code>{response.shortUrl}</code>
+                  <CopyButton value={response.shortUrl} label={en.qr.copyLink} />
+                </div>
+              </dd>
+            </dl>
+            <QrDownloads
+              slug={response.slug}
+              shortUrl={response.shortUrl}
+              targetUrl={targetUrl}
+              primary
+            />
+            <p className="muted field-hint">{en.create.result.testTip}</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="warning-box">
-        <h2>{en.create.keyTitle}</h2>
-        <p>{en.create.keyWarning}</p>
-        <div className="copy-row">
-          <code>{created.secretKey}</code>
-          <CopyButton value={created.secretKey} label={en.create.copyKey} />
-        </div>
-        <label className="checkbox-label key-saved">
-          <input
-            type="checkbox"
-            checked={keySaved}
-            onChange={(e) => {
-              setKeySaved(e.target.checked);
-            }}
-          />
-          {en.create.keySaved}
-        </label>
-      </div>
-
-      <div className="card">
-        <p>{en.create.statsLink}</p>
-        <div className="copy-row">
+      <section className="warning-box" aria-labelledby="result-keep">
+        <h2 id="result-keep">{en.create.result.keepTitle}</h2>
+        <p>{en.create.result.keepIntro}</p>
+        <div className="copy-row" role="group" aria-label={en.create.result.linkLabel}>
           <code>{statsUrl}</code>
-          <CopyButton value={statsUrl} label={en.create.copyStatsLink} />
+          <CopyButton value={statsUrl} label={en.create.result.copyLink} />
         </div>
-        <p className="muted">{en.create.statsLinkHint}</p>
+        <p>{en.create.result.keepWhere}</p>
         {savedLocally ? (
           <p className="muted">
-            {en.create.savedLocally} (<Link to="/codes">{en.app.nav.codes}</Link>)
+            {en.create.result.savedLocally} (<Link to="/codes">{en.app.nav.codes}</Link>)
           </p>
         ) : (
           <p className="error-box" role="alert">
-            {en.create.notSavedLocally}
+            {en.create.result.notSavedLocally}
           </p>
         )}
+        <label className="checkbox-label key-saved">
+          <input
+            type="checkbox"
+            checked={saved}
+            onChange={(e) => {
+              setSaved(e.target.checked);
+            }}
+          />
+          {en.create.result.saved}
+        </label>
+        <details className="key-details">
+          <summary>{en.create.result.keyDetails}</summary>
+          <p className="muted">{en.create.result.keyDetailsBody}</p>
+          <div className="copy-row">
+            <code>{response.secretKey}</code>
+            <CopyButton value={response.secretKey} label={en.create.result.copyKey} />
+          </div>
+        </details>
+      </section>
+
+      <div className="actions-row">
+        <Link className="button primary" to={`/stats/${response.slug}/${response.secretKey}`}>
+          {en.create.result.openDashboard}
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            void another();
+          }}
+        >
+          {en.create.result.another}
+        </button>
       </div>
+      {confirmDialog}
+    </>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <section className="how-it-works" aria-labelledby="how-title">
+      <h2 id="how-title" className="section-heading">
+        {en.create.how.title}
+      </h2>
+      <ol className="steps">
+        {en.create.how.steps.map((step) => (
+          <li key={step.title} className="card">
+            <h3>{step.title}</h3>
+            <p className="muted">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="muted">{en.create.how.noAccount}</p>
+      <p>
+        <Link to="/demo">{en.create.how.demo} →</Link>
+      </p>
     </section>
   );
 }
 
 export function CreatePage() {
+  const [created, setCreated] = useState<Created | null>(null);
+
+  if (created !== null) {
+    return (
+      <CreationResult
+        created={created}
+        onAnother={() => {
+          setCreated(null);
+        }}
+      />
+    );
+  }
+  return <CreateForm onCreated={setCreated} />;
+}
+
+function CreateForm({ onCreated }: { onCreated: (created: Created) => void }) {
   const {
     containerRef: turnstileRef,
     token: turnstileToken,
@@ -175,14 +212,21 @@ export function CreatePage() {
   const [label, setLabel] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<Created | null>(null);
+  useDocumentTitle(en.create.pageTitle);
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
-    const cleanUrl = targetUrl.trim();
-    if (!validateTargetUrl(cleanUrl).ok) {
+    // "example.org/page" is accepted as https://example.org/page.
+    const typed = withDefaultScheme(targetUrl);
+    setTargetUrl(typed);
+    if (typed === "") {
+      setError(en.create.urlRequired);
+      return;
+    }
+    const checked = validateTargetUrl(typed);
+    if (!checked.ok) {
       setError(en.create.urlInvalid);
       return;
     }
@@ -192,7 +236,7 @@ export function CreatePage() {
     setSubmitting(true);
     api
       .createLink({
-        targetUrl: cleanUrl,
+        targetUrl: typed,
         ...(cleanLabel === "" ? {} : { label: cleanLabel }),
         turnstileToken,
       })
@@ -203,7 +247,13 @@ export function CreatePage() {
           secretKey: response.secretKey,
           createdAt: new Date().toISOString(),
         });
-        setCreated({ response, savedLocally });
+        onCreated({
+          response,
+          // As the worker stores it (validateTargetUrl normalizes "https:/x" to "https://x/").
+          targetUrl: checked.url.href,
+          label: cleanLabel === "" ? null : cleanLabel,
+          savedLocally,
+        });
       })
       .catch((err: unknown) => {
         setError(err instanceof ApiRequestError ? en.errors[err.code] : en.app.error);
@@ -214,32 +264,37 @@ export function CreatePage() {
       });
   }
 
-  if (created !== null) {
-    return (
-      <>
-        <h1>{en.create.title}</h1>
-        <CreationResult created={created} />
-      </>
-    );
-  }
-
   return (
     <>
       <h1>{en.create.title}</h1>
       <p className="muted">{en.create.intro}</p>
-      <form className="card" onSubmit={onSubmit}>
-        <label className="field">
-          <span>{en.create.urlLabel}</span>
-          <input
-            type="url"
-            value={targetUrl}
-            onChange={(e) => {
-              setTargetUrl(e.target.value);
-            }}
-            placeholder={en.create.urlPlaceholder}
-            required
-          />
-        </label>
+      <form className="card" onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label>
+            <span>{en.create.urlLabel}</span>
+            {/* A text field: type="url" would refuse "example.org" before we can complete it. */}
+            <input
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={targetUrl}
+              onChange={(e) => {
+                setTargetUrl(e.target.value);
+              }}
+              onBlur={() => {
+                setTargetUrl(withDefaultScheme(targetUrl));
+              }}
+              placeholder={en.create.urlPlaceholder}
+              aria-describedby="create-url-hint"
+              required
+            />
+          </label>
+          <small id="create-url-hint" className="field-hint">
+            {en.create.urlHint}
+          </small>
+        </div>
         <label className="field">
           <span>{en.create.labelLabel}</span>
           <input
@@ -275,6 +330,7 @@ export function CreatePage() {
           {submitting ? en.create.creating : en.create.submit}
         </button>
       </form>
+      <HowItWorks />
     </>
   );
 }

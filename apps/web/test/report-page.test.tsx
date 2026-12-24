@@ -63,7 +63,7 @@ describe("ReportPage", () => {
     const submit = await readyToSend();
 
     await user.type(
-      screen.getByLabelText("Short link or code"),
+      screen.getByLabelText("QR code link or code"),
       `https://qr-tracker.example.workers.dev/r/${SLUG}`,
     );
     await user.click(screen.getByRole("radio", { name: /Phishing or scam/ }));
@@ -82,7 +82,7 @@ describe("ReportPage", () => {
 
     // "Report another" brings back an empty form.
     await user.click(screen.getByRole("button", { name: "Report another QR code" }));
-    expect(screen.getByLabelText("Short link or code")).toHaveValue("");
+    expect(screen.getByLabelText("QR code link or code")).toHaveValue("");
   });
 
   it("prefills the code from the URL and omits empty details", async () => {
@@ -95,7 +95,7 @@ describe("ReportPage", () => {
       }),
     );
     renderPage(`/report?code=${SLUG}`);
-    expect(screen.getByLabelText("Short link or code")).toHaveValue(SLUG);
+    expect(screen.getByLabelText("QR code link or code")).toHaveValue(SLUG);
     const submit = await readyToSend();
 
     await user.click(screen.getByRole("radio", { name: /Spam/ }));
@@ -115,7 +115,7 @@ describe("ReportPage", () => {
     );
     renderPage();
     const submit = await readyToSend();
-    await user.type(screen.getByLabelText("Short link or code"), "https://example.com/page");
+    await user.type(screen.getByLabelText("QR code link or code"), "https://example.com/page");
     await user.click(screen.getByRole("radio", { name: /Something else/ }));
     await user.click(submit);
 
@@ -135,11 +135,11 @@ describe("ReportPage", () => {
     );
     renderPage();
     const submit = await readyToSend();
-    await user.type(screen.getByLabelText("Short link or code"), SLUG);
+    await user.type(screen.getByLabelText("QR code link or code"), SLUG);
     await user.click(screen.getByRole("radio", { name: /Malware/ }));
     await user.click(submit);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("This link does not exist");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This QR code does not exist");
     expect(resetSpy).toHaveBeenCalled();
   });
 });

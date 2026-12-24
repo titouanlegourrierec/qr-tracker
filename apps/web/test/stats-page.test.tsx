@@ -1,5 +1,5 @@
 import type { Link } from "@qr-tracker/shared";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, NavLink, Route, Routes } from "react-router";
@@ -65,9 +65,7 @@ describe("StatsPage", () => {
     mockApi();
     renderPage();
 
-    expect(
-      await screen.findByRole("heading", { name: /Statistics — Poster B/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Poster B" })).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("17")).toBeInTheDocument();
 
@@ -125,6 +123,10 @@ describe("StatsPage", () => {
     await waitFor(() => {
       expect(seen.statsUrls.at(-1)).toContain("from=");
     });
+    // The date fields only show for custom dates, filled with the current period.
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Custom" }));
+    expect(screen.getByLabelText("From")).not.toHaveValue("");
     await user.clear(screen.getByLabelText("From"));
     await user.clear(screen.getByLabelText("To"));
     await user.click(screen.getByRole("button", { name: "Apply" }));
@@ -205,8 +207,8 @@ describe("StatsPage", () => {
     mockApi();
     renderPage();
     await screen.findByText("42");
-    expect(screen.getByText("Visitors (unique per day)")).toBeInTheDocument();
-    expect(screen.getByText(/counts as three visitors/)).toBeInTheDocument();
+    expect(screen.getByText("Visitors")).toBeInTheDocument();
+    expect(screen.getByText(/each person counts once per day/)).toBeInTheDocument();
     expect(screen.getByText(/browser's time zone \(Europe\/Paris\)/)).toBeInTheDocument();
   });
 
@@ -351,15 +353,27 @@ describe("StatsPage", () => {
     saveCode({ slug: SLUG, label: null, secretKey: KEY, createdAt: "2026-09-01T00:00:00.000Z" });
     mockApi();
     const user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const deleted: string[] = [];
     server.use(
-      http.delete(`${API}/api/links/${SLUG}`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(`${API}/api/links/${SLUG}`, ({ request }) => {
+        deleted.push(request.url);
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
     renderPage();
     await screen.findByText("42");
 
+    // Cancelling the confirmation deletes nothing.
     await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete this QR code?" });
+    expect(dialog).toHaveTextContent(/printed QR code will stop working/);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(deleted).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    await user.click(screen.getByRole("button", { name: "Yes, delete it" }));
     expect(await screen.findByRole("heading", { name: "My QR codes" })).toBeInTheDocument();
+    expect(deleted).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("QR code deleted.");
     expect(loadCodes()).toHaveLength(0);
   });
@@ -389,7 +403,6 @@ describe("StatsPage", () => {
         () => new HttpResponse(null, { status: 204 }),
       ),
     );
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("42");
@@ -401,6 +414,7 @@ describe("StatsPage", () => {
     expect(loadCodes()[0]?.viewKey).toBe(viewKey);
 
     await user.click(screen.getByRole("button", { name: "Revoke" }));
+    await user.click(screen.getByRole("button", { name: "Yes, revoke it" }));
     expect(await screen.findByText(/Read-only link revoked/)).toBeInTheDocument();
     expect(screen.queryByText(new RegExp(viewKey))).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create a read-only link" })).toBeInTheDocument();
@@ -415,7 +429,7 @@ describe("StatsPage", () => {
     expect(screen.getByRole("button", { name: "Replace the read-only link" })).toBeInTheDocument();
   });
 
-  it("shows the empty state when there are no scans", async () => {
+  it("says what to do when the QR code was never scanned, and when a period is empty", async () => {
     mockApi(
       makeLink(),
       makeStats({
@@ -423,7 +437,78 @@ describe("StatsPage", () => {
         byDay: [],
       }),
     );
+    const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByRole("heading", { name: "No scans yet" })).toBeInTheDocument();
+    expect(screen.queryByText("Chart data as a table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "7 days" }));
     expect(await screen.findByText("No scans in this period.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No scans yet" })).not.toBeInTheDocument();
+  });
+
+  it("shows which QR code this is, where it leads, and how to download it again", async () => {
+    mockApi();
+    renderPage();
+    const header = (await screen.findByRole("heading", { level: 1, name: "Poster B" })).closest(
+      "section",
+    );
+    if (header === null) throw new Error("missing header");
+    expect(within(header).getByText("https://example.org/page")).toBeInTheDocument();
+    expect(within(header).getByText(`${API}/r/${SLUG}`)).toBeInTheDocument();
+    expect(await within(header).findByAltText(`QR code for ${API}/r/${SLUG}`)).toBeVisible();
+    for (const name of ["Download PNG (for print)", "Download SVG", "Print a poster"]) {
+      expect(within(header).getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: /My QR codes/ })).toHaveAttribute("href", "/codes");
+    // The tab is named after the QR code, never after its key.
+    await waitFor(() => {
+      expect(document.title).toBe("Poster B – statistics · QR Tracker");
+    });
+    expect(document.title).not.toContain(KEY);
+  });
+
+  it("brings the manage panel into view from the header", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("42");
+    await user.click(screen.getByRole("button", { name: "Manage" }));
+    expect(screen.getByRole("region", { name: "Manage this QR code" })).toHaveFocus();
+  });
+
+  it("offers to add a dashboard opened from a link to My QR codes", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("42");
+    expect(screen.getByText(/not in My QR codes in this browser/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add it to My QR codes" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Added to My QR codes.");
+    expect(loadCodes()).toEqual([
+      { slug: SLUG, label: "Poster B", secretKey: KEY, createdAt: "2026-09-01T00:00:00.000Z" },
+    ]);
+    expect(screen.queryByRole("button", { name: "Add it to My QR codes" })).not.toBeInTheDocument();
+  });
+
+  it("completes a destination typed without https://", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    server.use(
+      http.patch(`${API}/api/links/${SLUG}`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        sent.push(body.targetUrl);
+        return HttpResponse.json(makeLink({ targetUrl: "https://updated.example.org/x" }));
+      }),
+    );
+    renderPage();
+    await screen.findByText("42");
+    const input = screen.getByLabelText("Destination address");
+    await user.clear(input);
+    await user.type(input, "updated.example.org/x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Destination updated.");
+    expect(sent).toEqual(["https://updated.example.org/x"]);
   });
 });

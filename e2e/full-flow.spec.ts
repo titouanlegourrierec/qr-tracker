@@ -13,26 +13,35 @@ async function createQr(page: Page, targetUrl: string, label: string) {
   const submit = page.getByRole("button", { name: "Create QR code" });
   await expect(submit).toBeEnabled({ timeout: 30_000 });
   await submit.click();
-  await expect(page.getByRole("status")).toHaveText("QR code created!", { timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Your QR code is ready" })).toBeVisible({
+    timeout: 15_000,
+  });
 
   const shortUrl = await page
     .locator("code", { hasText: `${WORKER}/r/` })
     .first()
     .innerText();
   const statsUrl = await page.locator("code", { hasText: "#/stats/" }).first().innerText();
-  // Acknowledging the one-time key also disarms the "leave this page?" warning.
-  await page.getByRole("checkbox", { name: /saved my secret key/ }).check();
+  // Acknowledging the dashboard link also disarms the "leave this page?" warning.
+  await page.getByRole("checkbox", { name: /saved my dashboard link/ }).check();
   return { shortUrl, statsUrl };
+}
+
+/** The value of one of the dashboard's totals ("Scans", "Visitors"…). */
+function total(page: Page, label: string) {
+  return page.locator(".totals-grid .card").filter({ hasText: label }).locator(".value");
 }
 
 test("full lifecycle: create → scan → stats → edit → disable → delete", async ({
   page,
   request,
 }) => {
-  const { shortUrl, statsUrl } = await createQr(page, "https://example.com/campaign", "E2E poster");
+  // Typed without https://, as people often do: the form completes it.
+  const { shortUrl, statsUrl } = await createQr(page, "example.com/campaign", "E2E poster");
 
-  // The QR preview rendered from the short URL.
+  // The QR preview rendered from the short URL, with a recap of the destination.
   await expect(page.getByAltText(`QR code for ${shortUrl}`)).toBeVisible();
+  await expect(page.getByText("https://example.com/campaign", { exact: true })).toBeVisible();
 
   // --- Scan simulation (phone UA, no redirect following) -------------------
   const scan = await request.get(shortUrl, {
@@ -52,13 +61,14 @@ test("full lifecycle: create → scan → stats → edit → disable → delete"
 
   // --- Stats dashboard (private link, key in the fragment) -----------------
   await page.goto(statsUrl);
-  await expect(page.getByRole("heading", { name: /Statistics — E2E poster/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E poster" })).toBeVisible();
+  // The QR code can be downloaded again from its dashboard.
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PNG (for print)" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^qr-[0-9A-Za-z]{7}\.png$/);
   // 1 human scan (the WhatsApp preview is excluded by default). The scan is
   // recorded asynchronously (ctx.waitUntil), so reload until it appears.
-  const scansValue = page
-    .locator(".totals-grid .card")
-    .filter({ hasText: "Scans" })
-    .locator(".value");
+  const scansValue = total(page, "Scans");
   await expect(async () => {
     await page.reload();
     await expect(scansValue).toHaveText("1", { timeout: 3_000 });
@@ -71,13 +81,14 @@ test("full lifecycle: create → scan → stats → edit → disable → delete"
   // Device breakdown recognized the phone.
   await expect(page.getByRole("rowheader", { name: "Mobile", exact: true })).toBeVisible();
 
-  // Bot toggle includes the previewer scan.
+  // Bot toggle (under "More options") includes the previewer scan.
+  await page.getByText("More options").click();
   await page.getByRole("checkbox", { name: /Include bots/ }).check();
-  await expect(
-    page.locator(".totals-grid .card").filter({ hasText: "Scans" }).locator(".value"),
-  ).toHaveText("2", { timeout: 15_000 });
+  await expect(total(page, "Scans")).toHaveText("2", { timeout: 15_000 });
 
   // --- Change the destination without reprinting the QR code ---------------
+  await page.getByRole("button", { name: "Manage" }).click();
+  await expect(page.getByRole("region", { name: "Manage this QR code" })).toBeInViewport();
   const target = page.getByLabel("Destination address");
   await target.fill("https://example.org/new-destination");
   await page.getByRole("button", { name: "Save" }).click();
@@ -100,18 +111,25 @@ test("full lifecycle: create → scan → stats → edit → disable → delete"
   await expect(page.getByRole("button", { name: "Disable link" })).toBeVisible();
 
   // --- The code is in the local list ----------------------------------------
-  await page.getByRole("link", { name: "My QR codes" }).click();
-  const row = page.getByRole("row", { name: /E2E poster/ });
-  await expect(row).toBeVisible();
+  await page.getByRole("link", { name: "← My QR codes" }).click();
+  const card = page.getByRole("listitem").filter({ hasText: "E2E poster" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("https://example.org/new-destination");
   // Two phone scans, before and after the change of destination; the WhatsApp preview
   // is left out, as on the dashboard.
-  await expect(row.getByRole("cell", { name: "2", exact: true })).toBeVisible();
-  await page.locator("#main").getByRole("link", { name: "Statistics" }).click();
-  await expect(page.getByRole("heading", { name: /Statistics — E2E poster/ })).toBeVisible();
+  await expect(card).toContainText(/2\s*scans/);
+  await card.getByRole("link", { name: "Statistics" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E poster" })).toBeVisible();
 
-  // --- Permanent delete ------------------------------------------------------
-  page.on("dialog", (dialog) => void dialog.accept());
+  // --- Permanent delete, after an in-page confirmation ------------------------
   await page.getByRole("button", { name: "Delete permanently" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete this QR code?" });
+  await expect(confirm).toBeVisible();
+  // Escape cancels: nothing is deleted.
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await page.getByRole("button", { name: "Delete permanently" }).click();
+  await confirm.getByRole("button", { name: "Yes, delete it" }).click();
   await expect(page).toHaveURL(/#\/codes$/);
   await expect(page.getByRole("status")).toHaveText("QR code deleted.");
   await expect(page.getByText(/No QR codes saved/)).toBeVisible();
@@ -128,17 +146,18 @@ test("manual stats entry: a wrong key is refused, the pasted private link opens"
   const slug = shortUrl.split("/r/")[1] ?? "";
 
   await page.goto("#/stats");
-  await page.getByLabel(/Link code/).fill(slug);
+  await page.getByLabel(/7-character code/).fill(slug);
   await page.getByLabel(/Secret key/).fill("A".repeat(43));
-  await page.getByRole("button", { name: "Show statistics" }).click();
+  await page.getByRole("button", { name: "Open the dashboard" }).click();
   await expect(page.getByRole("alert")).toContainText("Invalid secret key.", {
     timeout: 15_000,
   });
 
-  await page.goto("#/stats");
-  await page.getByLabel(/Link code/).fill(statsUrl);
-  await page.getByRole("button", { name: "Show statistics" }).click();
-  await expect(page.getByRole("heading", { name: /Statistics — Test key/ })).toBeVisible();
+  // My QR codes opens a pasted dashboard link too.
+  await page.goto("#/codes");
+  await page.getByLabel("Dashboard link").fill(statsUrl);
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Test key" })).toBeVisible();
 });
 
 test("a read-only link shows the statistics but cannot manage the QR code", async ({
@@ -155,7 +174,7 @@ test("a read-only link shows the statistics but cannot manage the QR code", asyn
   expect(viewUrl).not.toBe(statsUrl);
 
   await page.goto(viewUrl);
-  await expect(page.getByRole("heading", { name: /Statistics — Shared/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Shared" })).toBeVisible();
   await expect(page.getByText("Read-only view")).toBeVisible();
   await expect(page.getByRole("region", { name: "Manage this QR code" })).toHaveCount(0);
 
@@ -172,7 +191,7 @@ test("anyone can report a QR code from its short link", async ({ page }) => {
   const { shortUrl } = await createQr(page, "https://example.com/suspicious", "Reported");
 
   await page.getByRole("link", { name: "Report abuse" }).click();
-  await page.getByLabel("Short link or code").fill(shortUrl);
+  await page.getByLabel("QR code link or code").fill(shortUrl);
   await page.getByRole("radio", { name: /Phishing or scam/ }).check();
   await page.getByLabel(/Details/).fill("Asks for a bank password");
   const send = page.getByRole("button", { name: "Send report" });
@@ -181,4 +200,14 @@ test("anyone can report a QR code from its short link", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("your report was sent", {
     timeout: 15_000,
   });
+});
+
+test("the example dashboard works without any QR code", async ({ page }) => {
+  await page.goto("");
+  await page.getByRole("link", { name: /See an example dashboard/ }).click();
+  await expect(page.getByRole("note")).toContainText("Made-up data");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  expect(await page.locator(".geo-map-svg path.has-scans").count()).toBeGreaterThan(3);
+  await page.getByRole("link", { name: "Create your QR code" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Create a QR code" })).toBeVisible();
 });
