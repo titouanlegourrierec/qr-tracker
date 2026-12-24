@@ -4,6 +4,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Minor and patch updates are merged automatically once CI is green
+    # (.github/workflows/dependabot.yml). Waiting 7 days before proposing a new version keeps a
+    # release that is compromised, or yanked soon after publishing, out of that automatic path.
+    # Security updates are not delayed (cooldown applies to version updates only).
+    cooldown:
+      default-days: 7
     # Minor and patch updates arrive together in one PR. Each major update gets its own PR,
     # labelled "major update" by .github/workflows/dependabot.yml: those can break things.
     # Security fixes are grouped too: without a security group, each advisory opened its own
@@ -36,6 +42,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       actions-all:
         patterns:

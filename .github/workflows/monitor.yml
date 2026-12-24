@@ -2,7 +2,9 @@ name: Monitor
 
 # Hourly production check. A failed run makes GitHub e-mail the repository owner, as for
 # abuse-reports.yml: the worker, its database or the web app is down, or a free-plan daily
-# quota is close to its limit (docs/DEPLOYMENT.md §12).
+# quota is close to its limit (docs/DEPLOYMENT.md §12). It also starts Deploy when main is
+# ahead of the last deploy, which happens after a Dependabot PR is merged automatically.
+# GitHub runs scheduled workflows late when busy: in practice every few hours.
 on:
   schedule:
     - cron: "23 * * * *"
@@ -28,11 +30,36 @@ jobs:
     if: ${{ vars.VITE_API_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # Start Deploy (deploy-catch-up step).
+      actions: write
     env:
       API_URL: ${{ vars.VITE_API_URL }}
       # Update with a custom domain (docs/DEPLOYMENT.md §8).
       SITE_URL: https://titouanlegourrierec.github.io/qr-tracker/
     steps:
+      # A merge made with a workflow's GITHUB_TOKEN (Dependabot auto-merge,
+      # .github/workflows/dependabot.yml) does not trigger the push to main that starts Deploy.
+      # Compared with the latest Deploy run whatever its result, so a failed deploy is not
+      # restarted every hour: a human looks at it first.
+      - name: Production runs the latest main (deploy-catch-up)
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          read -r last state <<< "$(gh run list --workflow deploy.yml --branch main --limit 1 \
+            --json headSha,status --jq '.[0] | "\(.headSha) \(.status)"')"
+          if [ "$last" = "$head" ]; then
+            echo "Latest deploy is for main ($head): nothing to do."
+          elif [ "$state" != "completed" ]; then
+            echo "A deploy is already running ($last)."
+          else
+            echo "::notice::main ($head) was never deployed (latest deploy: $last). Starting Deploy."
+            gh workflow run deploy.yml --ref main
+          fi
       - name: Worker answers
         run: curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors "$API_URL/api/health"
       - name: Database answers (an unknown QR code gets 404, not 503)

@@ -74,6 +74,12 @@ Repository → **Settings**:
      qr-tracker).
    - `VITE_TURNSTILE_SITE_KEY`: the Turnstile **Site key** (step 3).
 3. **Pages** → _Build and deployment_ → Source: **GitHub Actions**.
+4. **General** → _Pull Requests_ → **Allow auto-merge** (used for Dependabot updates, §9).
+5. **Rules → Rulesets** → _New branch ruleset_ named `main: checks must pass`, active, target
+   the default branch, with **Require status checks to pass** (`check` and `e2e` from GitHub
+   Actions, **Require branches to be up to date** ticked), **Block force pushes** and
+   **Restrict deletions**. Nothing then reaches `main` without green checks, including your
+   own changes: they go through pull requests.
 
 ## 7. First deployment
 
@@ -106,14 +112,24 @@ web app wired to the worker). A release is a tagged, documented point in that hi
 
 1. Move the `[Unreleased]` entries of `CHANGELOG.md` under a new `[X.Y.Z] - date` heading
    and set `version` to `X.Y.Z` in the four `package.json` files.
-2. Commit as `chore(release): X.Y.Z`, push, and wait for _Deploy_ to be green.
-3. Tag that commit and publish the release notes:
+2. Commit as `chore(release): X.Y.Z` on a branch and open a pull request: `main` refuses
+   direct pushes (§6). Merge it once its checks are green and wait for _Deploy_ to be green.
+3. On an up-to-date `main`, tag the merge commit (the deployed one) and publish the release
+   notes:
 
    ```bash
    git tag -a vX.Y.Z -m "QR Tracker vX.Y.Z"
    git push origin vX.Y.Z
    gh release create vX.Y.Z --title "vX.Y.Z" --notes-file release-notes.md --verify-tag
    ```
+
+**Dependency updates** (Dependabot, `.github/dependabot.yml`) arrive as grouped pull
+requests: minor and patch versions once a week, at least 7 days after their release;
+security fixes as soon as they are published. The _Dependabot triage_ workflow turns on
+auto-merge for minor and patch updates, so GitHub merges them once `check` and `e2e` pass and
+never while one is red. Major updates are labelled **major update** and wait for you. Such a
+merge does not start _Deploy_ by itself (GitHub does not trigger workflows from a workflow's
+token): the next _Monitor_ run starts it (§12), usually within a few hours.
 
 **Rolling back**:
 
@@ -222,6 +238,11 @@ secret, which needs **Account → Account Analytics → Read** (§4). Without it
 warns "Cloudflare usage is not readable" and the uptime checks still run. To add it:
 Dashboard → My profile → API Tokens → the token → _Edit_ → add the permission → _Continue to
 summary_ → _Update token_; the secret keeps its value.
+
+It also keeps production in step with `main`: when the latest _Deploy_ run is for an
+older commit, as after a Dependabot update merged automatically (§9), it starts _Deploy_. It
+compares with the latest run whatever its result, so a failed deploy is not retried every
+hour.
 
 Run it by hand with `gh workflow run monitor.yml`. While the repository is private, each run
 costs about one of the 2,000 free Actions minutes per month (about 720 a month); public
